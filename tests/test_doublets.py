@@ -52,3 +52,21 @@ def test_zero_doublet_negative_control():
     out = Meniscus(device="cpu", seed=0).fit_transform(X)
     # On a clean 0%-doublet dataset, false-positive call rate must remain low
     assert float((out["doublet_prob"] >= 0.5).mean()) <= 0.03
+
+
+def test_orth_unit_sphere_rank_deficient_depths_preserves_signal_and_row_equivariance():
+    """Rank-deficient depth covariates (<=2 distinct depths) must not project out arbitrary directions."""
+    import torch
+    from meniscus._doublet import _orth_unit_sphere
+
+    # Unit vectors already orthogonal to constant depth groups (zero mean per depth group).
+    Z = torch.tensor([[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]] * 2, dtype=torch.float32)
+    perm = torch.arange(Z.shape[0] - 1, -1, -1)
+    for L in (
+        torch.tensor([100.0] * 8, dtype=torch.float32),
+        torch.tensor([100.0] * 4 + [200.0] * 4, dtype=torch.float32),
+    ):
+        out = _orth_unit_sphere(Z, L)
+        out_perm = _orth_unit_sphere(Z[perm], L[perm])[perm]
+        assert torch.allclose(out, Z, atol=1e-5)
+        assert torch.allclose(out, out_perm, atol=1e-5)

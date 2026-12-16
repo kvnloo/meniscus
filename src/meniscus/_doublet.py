@@ -113,9 +113,10 @@ def _orth_unit_sphere(Z: torch.Tensor, L: torch.Tensor) -> torch.Tensor:
     contraction (1/sqrt(2)) of summed doublets cancels out on S^{K-1}.
     """
     N = Z.shape[0]
-    ones = torch.ones((N, 1), dtype=Z.dtype, device=Z.device)
-    sL = torch.sqrt(L.clamp(min=1.0))[:, None]
-    lL = torch.log(L.clamp(min=1.0))[:, None]
+    L64 = L.to(dtype=torch.float64).clamp(min=1.0)
+    ones = torch.ones((N, 1), dtype=torch.float64, device=Z.device)
+    sL = torch.sqrt(L64)[:, None]
+    lL = torch.log(L64)[:, None]
     B = torch.cat(
         [
             ones,
@@ -124,8 +125,10 @@ def _orth_unit_sphere(Z: torch.Tensor, L: torch.Tensor) -> torch.Tensor:
         ],
         dim=1,
     )
-    Q, _ = torch.linalg.qr(B, mode="reduced")
-    Zo = Z - Q @ (Q.T @ Z)
+    U, S, _ = torch.linalg.svd(B, full_matrices=False)
+    Ur = U[:, S > (1e-10 * S[0].clamp(min=1.0))]
+    Z64 = Z.to(dtype=torch.float64)
+    Zo = (Z64 - Ur @ (Ur.T @ Z64)).to(dtype=Z.dtype)
     return Zo / Zo.norm(dim=1, keepdim=True).clamp(min=1e-6)
 
 

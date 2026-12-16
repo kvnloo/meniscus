@@ -123,3 +123,24 @@ def test_pcr_amplification_unification():
     L_out = np.asarray(out["X_clean"].sum(axis=1)).ravel()
     assert np.median(L_out[batches == 1]) > 15.0 * np.median(L_out[batches == 0])
     assert np.all(L_out <= L_in + 1e-3)
+
+
+def test_conditional_eb_dispersion_bessel_counts_occupied_strata_only():
+    """Empty batch-state combinations must not consume Bessel degrees of freedom."""
+    import torch
+    from meniscus._spectral import estimate_conditional_eb_dispersion_from_clusters
+
+    strata = torch.arange(4).repeat_interleave(3)
+    X = torch.tensor([[9.0, 1.0], [5.0, 5.0], [1.0, 9.0]] * 4, dtype=torch.float32)
+    row, col = X.nonzero(as_tuple=False).T
+    val = X[row, col]
+    L_eff = X.sum(dim=1)
+    batch_idx = strata // 2
+
+    theta_sparse_occ = estimate_conditional_eb_dispersion_from_clusters(
+        row, col, val, strata, batch_idx, L_eff, M=4, B=2, G=2
+    )
+    theta_dense_occ = estimate_conditional_eb_dispersion_from_clusters(
+        row, col, val, strata % 2, batch_idx, L_eff, M=2, B=2, G=2
+    )
+    assert torch.allclose(theta_sparse_occ, theta_dense_occ, rtol=1e-6, atol=1e-6)

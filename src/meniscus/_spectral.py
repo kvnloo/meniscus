@@ -530,7 +530,8 @@ def estimate_conditional_eb_dispersion_from_clusters(
             sum_xmu.scatter_add_(0, c_b, v_b * mu_b)
 
     n_tot_c = float(L_eff.shape[0])
-    bessel = n_tot_c / max(n_tot_c - float(M * B), 1.0)
+    n_occ = float(torch.count_nonzero(L_sb).item())
+    bessel = n_tot_c / max(n_tot_c - n_occ, 1.0)
     ss_res = ((s_x2 - 2.0 * sum_xmu + sum_mu2) * bessel).clamp(min=0.0)
     alpha_raw = ((ss_res - s_x) / sum_mu2.clamp(min=1e-6)).float()
     valid = (s_x >= 20.0) & (sum_mu2 > 1e-3) & (alpha_raw > 1e-4) & (alpha_raw < 50.0)

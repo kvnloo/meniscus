@@ -46,22 +46,11 @@ def _gpu_batched_knn_exact(
     return dists_out, idx_out
 
 
-def _gpu_batched_knn_ivf(
-    X_query: torch.Tensor,
-    X_ref: torch.Tensor,
-    k: int,
-    self_ref_pos: torch.Tensor | None = None,
-    seed: int = 0,
-):
-    """Centroid-partitioned IVF-Flat k-NN runtime scaling path for Nr > 50,000 (O(Nq * sqrt(Nr)))."""
-    device = X_query.device
-    Nq, K = X_query.shape
-    Nr = X_ref.shape[0]
-    k_eff = min(k, Nr)
-
+def build_ivf_index(X_ref: torch.Tensor, seed: int = 0) -> dict:
+    """Build reusable centroid-partitioned IVF-Flat index on X_ref for repeated fast k-NN queries."""
+    device = X_ref.device
+    Nr, K = X_ref.shape
     n_list = min(1024, max(64, int(round(math.sqrt(Nr)))))
-    n_probe = max(12, min(32, n_list // 6))
-    # Fast 1-restart k-means partition of reference points
     assign = fast_kmeans_anchors(X_ref, n_list, seed=seed, n_tries=1, n_lloyd=8)
     n_list_eff = int(assign.max().item()) + 1
     cnts = torch.bincount(assign, minlength=n_list_eff)
@@ -75,13 +64,43 @@ def _gpu_batched_knn_ivf(
     centroids = torch.zeros((n_list_eff, K), dtype=torch.float32, device=device)
     centroids.index_add_(0, assign, X_ref)
     centroids = centroids / cnts.float()[:, None].clamp(min=1.0)
-
-    # Sort reference indices contiguously by inverted list
     ref_ord = torch.argsort(assign, stable=True)
-    X_ref_ord = X_ref[ref_ord]
     list_cnt = cnts.cpu().numpy()
     list_starts = np.zeros(n_list_eff + 1, dtype=np.int64)
     list_starts[1:] = np.cumsum(list_cnt)
+    return {
+        "centroids": centroids,
+        "ref_ord": ref_ord,
+        "X_ref_ord": X_ref[ref_ord],
+        "list_starts": list_starts,
+    }
+
+
+def _gpu_batched_knn_ivf(
+    X_query: torch.Tensor,
+    X_ref: torch.Tensor,
+    k: int,
+    self_ref_pos: torch.Tensor | None = None,
+    seed: int = 0,
+    ivf_index: dict | None = None,
+):
+    """Centroid-partitioned IVF-Flat k-NN runtime scaling path for Nr > 50,000 (O(Nq * sqrt(Nr)))."""
+    device = X_query.device
+    Nq, K = X_query.shape
+    Nr = X_ref.shape[0]
+    k_eff = min(k, Nr)
+
+    if ivf_index is None:
+        ivf_index = build_ivf_index(X_ref, seed=seed)
+    centroids = ivf_index["centroids"]
+    ref_ord = ivf_index["ref_ord"]
+    X_ref_ord = ivf_index.get("X_ref_ord")
+    if X_ref_ord is None:
+        X_ref_ord = X_ref[ref_ord]
+        ivf_index["X_ref_ord"] = X_ref_ord
+    list_starts = ivf_index["list_starts"]
+    n_list_eff = int(centroids.shape[0])
+    n_probe = max(12, min(32, max(n_list_eff, 64) // 6))
 
     # Probe nearest n_probe centroids for every query, grouped by primary centroid for batched GPU matmuls!
     p_eff = min(n_probe, n_list_eff)
@@ -163,10 +182,11 @@ def gpu_batched_knn(
     self_ref_pos: torch.Tensor | None = None,
     batch_size: int = 2048,
     use_ivf_above: int = 50_000,
+    ivf_index: dict | None = None,
 ):
     """Batched L2 k-NN with exact slab cap (<= 50k ref) and IVF-Flat runtime scaling (> 50k ref)."""
     if X_ref.shape[0] > use_ivf_above and X_query.shape[0] > 512:
-        return _gpu_batched_knn_ivf(X_query, X_ref, k=k, self_ref_pos=self_ref_pos)
+        return _gpu_batched_knn_ivf(X_query, X_ref, k=k, self_ref_pos=self_ref_pos, ivf_index=ivf_index)
     return _gpu_batched_knn_exact(X_query, X_ref, k=k, self_ref_pos=self_ref_pos, batch_size=batch_size)
 
 
@@ -249,6 +269,32 @@ def _build_synthetic_doublet_coo_from_sample(
     r_out = (uniq_keys // int(G)).to(torch.int32)
     c_out = (uniq_keys % int(G)).to(torch.int32)
     return r_out, c_out, v_sum
+
+
+def _binomial_thin_synthetic_coo(
+    r_syn: torch.Tensor,
+    c_syn: torch.Tensor,
+    v_syn: torch.Tensor,
+    n_syn: int,
+    L_obs: torch.Tensor,
+    gen: torch.Generator,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Binomial-thin synthetic doublet counts to match empirical L_obs depth, cancelling 2x Poisson variance contraction."""
+    device = v_syn.device
+    if r_syn.numel() == 0:
+        return r_syn, c_syn, v_syn
+    L_syn = torch.zeros(n_syn, dtype=torch.float32, device=device)
+    L_syn.scatter_add_(0, r_syn.long(), v_syn)
+    idx_t = torch.randint(0, int(L_obs.shape[0]), (n_syn,), device=device, generator=gen)
+    p_thin = (L_obs[idx_t] / L_syn.clamp(min=1.0)).clamp(0.0, 1.0)
+    pe = p_thin[r_syn.long()]
+    v_int = torch.floor(v_syn)
+    v_frac = (v_syn - v_int).clamp(0.0, 1.0)
+    vt_int = torch.binomial(v_int, pe, generator=gen)
+    u = torch.rand(v_frac.shape, dtype=v_frac.dtype, device=device, generator=gen)
+    v_out = vt_int + (u < (v_frac * pe)).float()
+    keep = v_out > 0.0
+    return r_syn[keep], c_syn[keep], v_out[keep]
 
 
 def _orth_unit_sphere(Z: torch.Tensor, L: torch.Tensor) -> torch.Tensor:
@@ -340,22 +386,24 @@ def _compute_two_lineage_mixture_llr(
     p_bulk = (Y_mg.sum(dim=0) / Y_mg.sum().clamp(min=1.0)).float()
     P_mg = ((Y_mg.float() + 10.0 * p_bulk[None, :]) / (Y_mg.sum(dim=1, keepdim=True).float() + 10.0)).clamp(min=1e-9)
     logP1 = torch.log(P_mg)
-    pairs = [
-        torch.log((0.5 * P_mg[c1] + 0.5 * P_mg[c2]).clamp(min=1e-9))
-        for c1 in range(M_lin)
-        for c2 in range(c1 + 1, M_lin)
-    ]
+    pair_i, pair_j, pairs = [], [], []
+    for c1 in range(M_lin):
+        for c2 in range(c1 + 1, M_lin):
+            pair_i.append(c1)
+            pair_j.append(c2)
+            pairs.append(torch.log((0.5 * P_mg[c1] + 0.5 * P_mg[c2]).clamp(min=1e-9)))
     logP2 = torch.stack(pairs, dim=0)
+    pair_i_t = torch.tensor(pair_i, dtype=torch.long, device=device)
+    pair_j_t = torch.tensor(pair_j, dtype=torch.long, device=device)
 
     b1 = torch.zeros(Nb, dtype=torch.float32, device=device)
     b2 = torch.zeros(Nb, dtype=torch.float32, device=device)
-    cell_blk = 32_768
+    cell_blk = 16_384
     for r0, r1, rl, cl, vl in mat.iter_row_range(sample_start, sample_end):
         if rl.numel() == 0:
             continue
         n_sh = r1 - r0
         ve = vl / phi_val
-        # Sub-chunk shard into <= 32,768 cells so dense (cell_blk x 64) matmul stays tiny
         cnts = torch.bincount(rl.long(), minlength=n_sh)
         starts = torch.zeros(n_sh + 1, dtype=torch.long, device=device)
         starts[1:] = torch.cumsum(cnts, dim=0)
@@ -367,17 +415,41 @@ def _compute_two_lineage_mixture_llr(
             g1 = (r0 - sample_start) + c1_e
             if p1_e <= p0:
                 continue
+            n_c = c1_e - c0
             rc = rl[p0:p1_e].long() - c0
             cc = cl[p0:p1_e].long()
             vc = ve[p0:p1_e]
             Xt = torch.sparse_coo_tensor(
-                torch.stack([rc, cc], dim=0), vc, size=(c1_e - c0, G), device=device
+                torch.stack([rc, cc], dim=0), vc, size=(n_c, G), device=device
             ).coalesce()
             b1[g0:g1] = torch.sparse.mm(Xt, logP1.T).max(dim=1).values
-            cur_b2 = torch.full((c1_e - c0,), -1e30, dtype=torch.float32, device=device)
+            cur_v = torch.full((n_c,), -1e30, dtype=torch.float32, device=device)
+            cur_i = torch.zeros(n_c, dtype=torch.long, device=device)
             for s0 in range(0, logP2.shape[0], 64):
-                cur_b2 = torch.maximum(cur_b2, torch.sparse.mm(Xt, logP2[s0 : s0 + 64].T).max(dim=1).values)
-            b2[g0:g1] = cur_b2
+                s1 = min(logP2.shape[0], s0 + 64)
+                vv, vi = torch.sparse.mm(Xt, logP2[s0:s1].T).max(dim=1)
+                better = vv > cur_v
+                cur_v = torch.where(better, vv, cur_v)
+                cur_i = torch.where(better, vi + s0, cur_i)
+
+            # Exact profile-alpha refinement on top-1 candidate pair (strictly concave 1D Newton, 4 steps)
+            c1_cell = pair_i_t[cur_i]
+            c2_cell = pair_j_t[cur_i]
+            p1_nz = P_mg[c1_cell[rc], cc]
+            p2_nz = P_mg[c2_cell[rc], cc]
+            dp_nz = p2_nz - p1_nz
+            alpha = torch.full((n_c,), 0.5, dtype=torch.float32, device=device)
+            for _ in range(4):
+                pmix = (p1_nz + alpha[rc] * dp_nz).clamp(min=1e-9)
+                ratio = dp_nz / pmix
+                grad = torch.zeros(n_c, dtype=torch.float32, device=device)
+                hess = torch.zeros(n_c, dtype=torch.float32, device=device)
+                grad.scatter_add_(0, rc, vc * ratio)
+                hess.scatter_add_(0, rc, vc * ratio * ratio)
+                alpha = (alpha + (grad / hess.clamp(min=1e-6)).clamp(-0.3, 0.3)).clamp(0.05, 0.95)
+            ll2_prof = torch.zeros(n_c, dtype=torch.float32, device=device)
+            ll2_prof.scatter_add_(0, rc, vc * torch.log((p1_nz + alpha[rc] * dp_nz).clamp(min=1e-9)))
+            b2[g0:g1] = torch.maximum(ll2_prof, cur_v)
 
     return torch.log1p(((b2 - b1).clamp(min=0.0)) / torch.sqrt(L_b.clamp(min=1.0)))
 
@@ -533,9 +605,15 @@ def score_doublets_nb_pu(
             )
             Z_syn_full, L_syn_full = project_anscombe_nb_frozen(r_syn, c_syn, v_syn, n_syn, spec_state)
 
+            # Evaluate unit-sphere separation on depth-matched binomial-thinned synthetics so 2x Poisson
+            # variance contraction of X_1 + X_2 cannot inflate sep_sp on homogeneous 1-lineage libraries.
+            r_th, c_th, v_th = _binomial_thin_synthetic_coo(r_syn, c_syn, v_syn, n_syn, L_b, gen)
+            Z_syn_thin, L_syn_thin = project_anscombe_nb_frozen(r_th, c_th, v_th, n_syn, spec_state)
+            del r_th, c_th, v_th
+
             Z_sp_all = _orth_unit_sphere(
-                torch.cat([Z_b_ref, Z_syn_full], dim=0),
-                torch.cat([L_b[ref_sub] if ref_sub is not None else L_b, L_syn_full], dim=0),
+                torch.cat([Z_b_ref, Z_syn_thin], dim=0),
+                torch.cat([L_b[ref_sub] if ref_sub is not None else L_b, L_syn_thin], dim=0),
             )
             Zo_sp = Z_sp_all[:n_ref]
             Zs_sp = Z_sp_all[n_ref:]

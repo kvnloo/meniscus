@@ -1,4 +1,4 @@
-"""Spectral count-physics core for Meniscus v0.6.0.
+"""Spectral count-physics core for Meniscus v0.7.0.
 
 Implements:
   1. Per-sample technical PCR-amplification factor phi_s >= 1.0 using low-mean Fano
@@ -51,12 +51,13 @@ def _build_int32_csr_pair(
     val_f32: torch.Tensor,
     N: int,
     G: int,
+    assume_row_sorted: bool = False,
 ):
     """Build compact int32 CSR (N x G) and transposed CSR (G x N) for a single shard (< 2^31 nnz)."""
     device = val_f32.device
     if row_i32.numel() >= (1 << 31):
         raise ValueError(f"Single shard nnz ({row_i32.numel()}) exceeds int32 CSR limit; reduce max_block_nnz.")
-    if row_i32.numel() > 1 and not bool(torch.all(row_i32[:-1] <= row_i32[1:]).item()):
+    if not assume_row_sorted and row_i32.numel() > 1 and not bool(torch.all(row_i32[:-1] <= row_i32[1:]).item()):
         order = torch.argsort(row_i32, stable=True)
         row_i32 = row_i32[order]
         col_i32 = col_i32[order]
@@ -65,7 +66,7 @@ def _build_int32_csr_pair(
     crow = torch.zeros(N + 1, dtype=torch.int32, device=device)
     crow[1:] = torch.cumsum(counts_r, dim=0).to(torch.int32)
 
-    col_order = torch.argsort(col_i32, stable=True)
+    col_order = torch.argsort(col_i32, stable=not assume_row_sorted)
     col_sorted = col_i32[col_order]
     row_by_col = row_i32[col_order]
     val_by_col = val_f32[col_order]
@@ -270,13 +271,15 @@ def refine_conditional_sample_pcr_factor(
             s_x2.scatter_add_(0, c_l, vd * vd)
             sum_xmu.scatter_add_(0, c_l, vd * mu)
 
+        # Exact unequal-depth Kish Bessel expectation: E[sum_i (X_ig - L_i P_mg)^2] = phi * sum_m P_mg * (L_m - L2_m / L_m)
+        e1_sm = (L_sm - L2_sm / L_sm.clamp(min=1.0)).clamp(min=0.0)
+        eff_sx = (P_mg * e1_sm[:, None]).sum(dim=0)
         df_res = max(float(n_s) - n_occ, 1.0)
-        bessel = float(n_s) / df_res
-        ss_res = ((s_x2 - 2.0 * sum_xmu + sum_mu2) * bessel).clamp(min=0.0)
-        valid = s_x >= 20.0
+        ss_res = (s_x2 - 2.0 * sum_xmu + sum_mu2).clamp(min=0.0)
+        valid = (s_x >= 20.0) & (eff_sx >= 1.0)
         n_val = int(valid.sum().item())
         if n_val > 0:
-            fano = (ss_res[valid] / s_x[valid]).float()
+            fano = (ss_res[valid] / eff_sx[valid]).float()
             phi_raw = max(1.0, float(torch.quantile(fano, 0.25).item()))
             w_conf = (df_res / (df_res + 10.0)) * (float(n_val) / (float(n_val) + 10.0))
             phi_s[s] = math.exp(w_conf * math.log(phi_raw))
@@ -451,6 +454,109 @@ def _converged_power_svd(mv, mvt, G: int, r_sub: int, device: torch.device, gen:
     return Q @ U_b, S_vals, Vh.T
 
 
+def _fused_block_krylov_ata_svd(
+    ata,
+    G: int,
+    k_target: int,
+    device: torch.device,
+    gen: torch.Generator,
+    V_prev: torch.Tensor | None = None,
+    AV_prev: torch.Tensor | None = None,
+    k_prev_checked: int = 0,
+    q_min: int = 4,
+    q_max: int = 12,
+    oversample: int = 10,
+    tol: float = 2e-3,
+):
+    """Self-stopping fused single-pass block-Krylov SVD (Musco & Musco 2015) with full Ritz recycling.
+
+    Computes right singular vectors and singular values of A via float64 Rayleigh-Ritz on
+    the CGS2-orthonormalized block-Krylov subspace of A^T A, checking convergence of the top
+    k_target Ritz values against ``tol`` starting at step ``q_min`` (up to ``q_max``).
+    """
+    k_prev = 0 if V_prev is None else int(V_prev.shape[1])
+    rem_dim = G - k_prev
+    if rem_dim <= 0 and V_prev is not None and AV_prev is not None:
+        T_mat = 0.5 * (V_prev.T @ AV_prev + AV_prev.T @ V_prev)
+        ev, ec = torch.linalg.eigh(T_mat)
+        idx = torch.argsort(ev, descending=True)
+        return torch.sqrt(ev[idx].clamp(min=0.0)), V_prev @ ec[:, idx], AV_prev @ ec[:, idx]
+
+    k_add = max(1, k_target - k_prev_checked)
+    b = min(k_add + oversample, rem_dim)
+    Omega = torch.randn((G, b), dtype=torch.float32, device=device, generator=gen).double()
+    if V_prev is not None and k_prev > 0:
+        Omega = Omega - V_prev @ (V_prev.T @ Omega)
+        Omega = Omega - V_prev @ (V_prev.T @ Omega)
+    V_cur, R0 = torch.linalg.qr(Omega, mode="reduced")
+    keep0 = R0.diagonal().abs() > 1e-10 * R0.diagonal().abs().max().clamp(min=1e-12)
+    V_cur = V_cur[:, keep0]
+    if V_cur.shape[1] == 0 and V_prev is not None and AV_prev is not None:
+        T_mat = 0.5 * (V_prev.T @ AV_prev + AV_prev.T @ V_prev)
+        ev, ec = torch.linalg.eigh(T_mat)
+        idx = torch.argsort(ev, descending=True)
+        return torch.sqrt(ev[idx].clamp(min=0.0)), V_prev @ ec[:, idx], AV_prev @ ec[:, idx]
+
+    Vs: list[torch.Tensor] = []
+    AVs: list[torch.Tensor] = []
+    total_dim = k_prev
+    prev_s: torch.Tensor | None = None
+    for t in range(q_max):
+        W = ata(V_cur.float()).double()
+        Vs.append(V_cur)
+        AVs.append(W)
+        total_dim += int(V_cur.shape[1])
+
+        if (t + 1) >= q_min or total_dim >= G or (t + 1) == q_max:
+            Q_tmp = torch.cat([V_prev] + Vs, dim=1) if (V_prev is not None and k_prev > 0) else torch.cat(Vs, dim=1)
+            AQ_tmp = torch.cat([AV_prev] + AVs, dim=1) if (AV_prev is not None and k_prev > 0) else torch.cat(AVs, dim=1)
+            T_tmp = 0.5 * (Q_tmp.T @ AQ_tmp + AQ_tmp.T @ Q_tmp)
+            ev_tmp = torch.linalg.eigvalsh(T_tmp)
+            s_desc = torch.sqrt(torch.flip(ev_tmp, dims=[0]).clamp(min=0.0))
+            k_chk = min(k_target, int(s_desc.numel()))
+            cur_s = s_desc[:k_chk]
+            if prev_s is not None and prev_s.shape == cur_s.shape and (t + 1) >= q_min:
+                rel = float(((cur_s - prev_s).abs() / prev_s.clamp(min=1e-6)).max().item())
+                if rel < tol:
+                    break
+            prev_s = cur_s
+        if (t + 1) >= q_max or total_dim >= G:
+            break
+
+        Z = W.clone()
+        if V_prev is not None and k_prev > 0:
+            Z = Z - V_prev @ (V_prev.T @ Z)
+            Z = Z - V_prev @ (V_prev.T @ Z)
+        for V_j in Vs:
+            Z = Z - V_j @ (V_j.T @ Z)
+        for V_j in Vs:
+            Z = Z - V_j @ (V_j.T @ Z)
+        V_next, R_next = torch.linalg.qr(Z, mode="reduced")
+        rmax = R_next.diagonal().abs().max().clamp(min=1e-12)
+        keep = R_next.diagonal().abs() > 1e-10 * rmax
+        if not bool(keep.any().item()):
+            break
+        V_cur = V_next[:, keep]
+        if total_dim + int(V_cur.shape[1]) > G:
+            V_cur = V_cur[:, : G - total_dim]
+        if V_cur.shape[1] == 0:
+            break
+
+    if V_prev is not None and AV_prev is not None and k_prev > 0:
+        Q_basis = torch.cat([V_prev] + Vs, dim=1)
+        AQ_basis = torch.cat([AV_prev] + AVs, dim=1)
+    else:
+        Q_basis = torch.cat(Vs, dim=1)
+        AQ_basis = torch.cat(AVs, dim=1)
+
+    T_mat = 0.5 * (Q_basis.T @ AQ_basis + AQ_basis.T @ Q_basis)
+    eigvals, eigvecs = torch.linalg.eigh(T_mat)
+    idx = torch.argsort(eigvals, descending=True)
+    S_all = torch.sqrt(eigvals[idx].clamp(min=0.0))
+    V_all = Q_basis @ eigvecs[:, idx]
+    AV_all = AQ_basis @ eigvecs[:, idx]
+    return S_all, V_all, AV_all
+
 def _sample_exact_nb_null_edges(
     L_safe: torch.Tensor,
     p_glob: torch.Tensor,
@@ -507,22 +613,36 @@ def _sample_exact_nb_null_edges(
         wn_g = torch.where(act_n, wiener_data / torch.sqrt(v_n.clamp(min=1e-6)), torch.zeros_like(wiener_data))
         Dn_csr, Dn_csr_T = _build_int32_csr_pair(rn, cn, tn_nz * wn_g[cn.long()], n_null, G)
         cm_nw = cm_n * wn_g
-        r_n = min(4, max(2, min(n_null, G) - 1))
+        if n_null > G and G >= 4:
+            cm_nw64 = cm_nw.double()
 
-        def mv_n(V):
-            return torch.matmul(Dn_csr, V) - (cm_nw @ V)[None, :]
+            def ata_n(V):
+                H = torch.matmul(Dn_csr, V) - (cm_nw @ V)[None, :]
+                return torch.matmul(Dn_csr_T, H).double() - cm_nw64[:, None] * H.sum(dim=0, keepdim=True, dtype=torch.float64)
 
-        def mvt_n(U):
-            return torch.matmul(Dn_csr_T, U) - cm_nw[:, None] * U.sum(dim=0, keepdim=True)
+            Sn_rec, _, _ = _fused_block_krylov_ata_svd(
+                ata_n, G, min(2, G), device, gen, q_min=4, q_max=12, oversample=10, tol=2e-3
+            )
+            Sn = Sn_rec.float()
+        else:
+            r_n = min(16, max(2, min(n_null, G) - 1))
 
-        _, Sn, _ = _converged_power_svd(mv_n, mvt_n, G, r_n, device, gen, min_iter=3, max_iter=6, tol=2e-3)
+            def mv_n(V):
+                return torch.matmul(Dn_csr, V) - (cm_nw @ V)[None, :]
+
+            def mvt_n(U):
+                return torch.matmul(Dn_csr_T, U) - cm_nw[:, None] * U.sum(dim=0, keepdim=True)
+
+            _, Sn, _ = _converged_power_svd(mv_n, mvt_n, G, r_n, device, gen, min_iter=3, max_iter=12, tol=2e-3)
         wiener_null = torch.where(act_n, wiener_data, torch.zeros_like(wiener_data))
         c_max_n = max(float(wiener_null.max().item()), 1e-6)
         e_null = max(float((wiener_null ** 2).sum().item()), 1e-12)
-        denom = c_max_n * math.sqrt(float(n_null)) + math.sqrt(e_null)
-        s0_norm_max = max(s0_norm_max, float(Sn[0].item()) / denom)
+        # Rank-1 depth spike Sn[0] scales as c_max * sqrt(n_null), whereas bulk edge Sn[1] follows MP c_max*sqrt(n_null) + sqrt(e_null)
+        denom_bulk = c_max_n * math.sqrt(float(n_null)) + math.sqrt(e_null)
+        denom_r1 = c_max_n * math.sqrt(float(n_null))
+        s0_norm_max = max(s0_norm_max, float(Sn[0].item()) / max(denom_r1, 1e-12))
         s1_val = float(Sn[1].item()) if Sn.numel() >= 2 else float(Sn[0].item())
-        s1_norm_max = max(s1_norm_max, s1_val / denom)
+        s1_norm_max = max(s1_norm_max, s1_val / denom_bulk)
         del Dn_csr, Dn_csr_T, rn, cn, vn, tn_nz
 
     if s0_norm_max <= 0.0:
@@ -565,7 +685,7 @@ def anscombe_nb_svd(
     D_csr = D_csr_T = None
     if single_shard:
         r0, r1, rl, cl, _ = next(mat.iter_blocks())
-        D_csr, D_csr_T = _build_int32_csr_pair(rl, cl, t_nz_single * w_g[cl.long()], N, G)
+        D_csr, D_csr_T = _build_int32_csr_pair(rl, cl, t_nz_single * w_g[cl.long()], N, G, assume_row_sorted=True)
         del t_nz_single
 
         def mv(V: torch.Tensor) -> torch.Tensor:
@@ -626,7 +746,8 @@ def anscombe_nb_svd(
             c_max_d = max(float(wiener_data.max().item()), 1e-6)
             e_data = max(float((wiener_data ** 2).sum().item()), 1e-12)
             scale_d = c_max_d * math.sqrt(float(N)) + math.sqrt(e_data)
-            s0_edge = s0_norm * scale_d
+            scale_r1 = c_max_d * math.sqrt(float(N))
+            s0_edge = max(s0_norm * scale_r1, s1_norm * scale_d)
             s1_edge = s1_norm * scale_d
             tau_null = s1_edge
 
@@ -641,25 +762,75 @@ def anscombe_nb_svd(
 
     U_full = S_vals = V_full = None
     K_raw = k_schedule[0]
-    for k_try in k_schedule:
-        r_sub = min(k_try + 14, max(2, min(N, G) - 1))
-        gen = torch.Generator(device=device)
-        gen.manual_seed(seed + 31)
-        U_full, S_vals, V_full = _converged_power_svd(mv, mvt, G, r_sub, device, gen, min_iter=3, max_iter=6, tol=2e-3)
-        if K_fixed is not None or s1_edge is None:
-            K_raw = min(k_try, S_vals.numel())
-            break
-        m_cmp = min(k_try, S_vals.numel())
-        tau_vec = torch.full((m_cmp,), s1_edge, dtype=S_vals.dtype, device=device)
-        tau_vec[0] = s0_edge
-        K_raw = int((S_vals[:m_cmp] > 1.08 * tau_vec).sum().item())
-        if K_raw < m_cmp or k_try >= K_max:
-            break
+    use_fused_krylov = (N > G) and (G >= 4)
+    if use_fused_krylov:
+        def ata(V: torch.Tensor) -> torch.Tensor:
+            if single_shard and D_csr is not None and D_csr_T is not None:
+                H = torch.matmul(D_csr, V) - (cm_w @ V)[None, :]
+                return torch.matmul(D_csr_T, H).double() - cm_w.double()[:, None] * H.sum(dim=0, keepdim=True, dtype=torch.float64)
+            Y = torch.zeros((G, V.shape[1]), dtype=torch.float64, device=device)
+            shift = (cm_w @ V)[None, :]
+            h_sum = torch.zeros((1, V.shape[1]), dtype=torch.float64, device=device)
+            for r0, r1, rl, cl, vl in mat.iter_blocks():
+                n_b = r1 - r0
+                if rl.numel() == 0:
+                    h_sum -= shift.double() * float(n_b)
+                    continue
+                r_g = rl.long() + r0
+                cs = cl.long()
+                ve = vl / phi_cell[r_g]
+                vals_w = c_th * torch.asinh(torch.sqrt((ve * sc_i[r_g] * inv_th).clamp(min=0.0))) * w_g[cs]
+                D_blk, D_blk_T = _build_int32_csr_pair(rl, cl, vals_w, n_b, G, assume_row_sorted=True)
+                H_b = torch.matmul(D_blk, V) - shift
+                Y += torch.matmul(D_blk_T, H_b).double()
+                h_sum += H_b.sum(dim=0, keepdim=True, dtype=torch.float64)
+                del D_blk, D_blk_T, H_b
+            return Y - cm_w.double()[:, None] * h_sum
 
-    if D_csr is not None:
-        del D_csr, D_csr_T
+        V_rec = AV_rec = None
+        k_prev_chk = 0
+        for step_i, k_try in enumerate(k_schedule):
+            gen = torch.Generator(device=device)
+            gen.manual_seed(seed + 31 + 101 * step_i)
+            q_min_s = 3 if K_fixed is not None else (4 if step_i == 0 else 2)
+            S_rec, V_rec, AV_rec = _fused_block_krylov_ata_svd(
+                ata, G, k_try, device, gen,
+                V_prev=V_rec, AV_prev=AV_rec, k_prev_checked=k_prev_chk,
+                q_min=q_min_s, q_max=12, oversample=10, tol=2e-3,
+            )
+            S_vals = S_rec.float()
+            V_full = V_rec.float()
+            if K_fixed is not None or s1_edge is None:
+                K_raw = min(k_try, S_vals.numel())
+                break
+            m_cmp = min(k_try, S_vals.numel())
+            tau_vec = torch.full((m_cmp,), s1_edge, dtype=S_vals.dtype, device=device)
+            tau_vec[0] = s0_edge
+            K_raw = int((S_vals[:m_cmp] > 1.08 * tau_vec).sum().item())
+            if K_raw < m_cmp or k_try >= K_max:
+                break
+            # Recycle full orthonormal Ritz basis (capped at 512 cols to bound Gram size) on expansion
+            k_prev_chk = m_cmp
+            keep_r = min(int(V_rec.shape[1]), 512)
+            V_rec = V_rec[:, :keep_r]
+            AV_rec = AV_rec[:, :keep_r]
+    else:
+        for k_try in k_schedule:
+            r_sub = min(k_try + 14, max(2, min(N, G) - 1))
+            gen = torch.Generator(device=device)
+            gen.manual_seed(seed + 31)
+            U_full, S_vals, V_full = _converged_power_svd(mv, mvt, G, r_sub, device, gen, min_iter=3, max_iter=6, tol=2e-3)
+            if K_fixed is not None or s1_edge is None:
+                K_raw = min(k_try, S_vals.numel())
+                break
+            m_cmp = min(k_try, S_vals.numel())
+            tau_vec = torch.full((m_cmp,), s1_edge, dtype=S_vals.dtype, device=device)
+            tau_vec[0] = s0_edge
+            K_raw = int((S_vals[:m_cmp] > 1.08 * tau_vec).sum().item())
+            if K_raw < m_cmp or k_try >= K_max:
+                break
 
-    assert U_full is not None and S_vals is not None and V_full is not None
+    assert S_vals is not None and V_full is not None
     if K_fixed is not None:
         K_star = min(K_fixed, S_vals.numel())
     elif s1_edge is not None:
@@ -668,10 +839,17 @@ def anscombe_nb_svd(
         K_star = min(K_max, S_vals.numel())
 
     K_star = min(K_star, S_vals.numel())
-    U_k = U_full[:, :K_star]
     S_k = S_vals[:K_star]
     V_k = V_full[:, :K_star]
-    Z = U_k * S_k[None, :]
+    if U_full is None:
+        # Single final forward projection pass for fused block-Krylov path
+        Z = mv(V_k)
+        U_k = Z / S_k.clamp(min=1e-12)[None, :]
+    else:
+        U_k = U_full[:, :K_star]
+        Z = U_k * S_k[None, :]
+    if D_csr is not None:
+        del D_csr, D_csr_T
 
     return {
         "Z": Z,
@@ -772,11 +950,17 @@ def project_anscombe_nb_frozen(
     return Z_q, L_qs
 
 
-def _finalize_eb_dispersion(s_x: torch.Tensor, s_x2: torch.Tensor, sum_mu2: torch.Tensor, sum_xmu: torch.Tensor, n_tot_c: float, n_occ: float) -> torch.Tensor:
-    bessel = n_tot_c / max(n_tot_c - n_occ, 1.0)
-    ss_res = ((s_x2 - 2.0 * sum_xmu + sum_mu2) * bessel).clamp(min=0.0)
-    alpha_raw = ((ss_res - s_x) / sum_mu2.clamp(min=1e-6)).float()
-    valid = (s_x >= 20.0) & (sum_mu2 > 1e-3) & (alpha_raw > 1e-4) & (alpha_raw < 50.0)
+def _finalize_eb_dispersion(
+    s_x: torch.Tensor,
+    s_x2: torch.Tensor,
+    sum_mu2: torch.Tensor,
+    sum_xmu: torch.Tensor,
+    eff_sx: torch.Tensor,
+    eff_mu2: torch.Tensor,
+) -> torch.Tensor:
+    ss_res = (s_x2 - 2.0 * sum_xmu + sum_mu2).clamp(min=0.0)
+    alpha_raw = ((ss_res - eff_sx) / eff_mu2.clamp(min=1e-6)).float()
+    valid = (s_x >= 20.0) & (eff_sx >= 1.0) & (eff_mu2 > 1e-3) & (alpha_raw > 1e-4) & (alpha_raw < 50.0)
     n_val = int(valid.sum().item())
     w_hp = float(n_val) / (float(n_val) + 10.0)
     if n_val > 0:
@@ -811,7 +995,8 @@ def estimate_conditional_eb_dispersion_streamed(
     s_x2 = torch.zeros(G_use, dtype=torch.float64, device=device)
     sum_mu2 = torch.zeros(G_use, dtype=torch.float64, device=device)
     sum_xmu = torch.zeros(G_use, dtype=torch.float64, device=device)
-    n_occ = 0.0
+    eff_sx = torch.zeros(G_use, dtype=torch.float64, device=device)
+    eff_mu2 = torch.zeros(G_use, dtype=torch.float64, device=device)
 
     for s in range(S):
         st, en = int(group_starts[s]), int(group_starts[s + 1])
@@ -835,10 +1020,16 @@ def estimate_conditional_eb_dispersion_streamed(
         L_sm.scatter_add_(0, st_s, L_s_safe)
         L2_sm = torch.zeros(M, dtype=torch.float64, device=device)
         L2_sm.scatter_add_(0, st_s, L_s_safe * L_s_safe)
-        n_occ += float(torch.count_nonzero(L_sm).item())
+        L3_sm = torch.zeros(M, dtype=torch.float64, device=device)
+        L3_sm.scatter_add_(0, st_s, L_s_safe * L_s_safe * L_s_safe)
 
-        P_mg = Y_mg / L_sm.clamp(min=1.0)[:, None]
+        L_sm_c = L_sm.clamp(min=1.0)
+        P_mg = Y_mg / L_sm_c[:, None]
         sum_mu2 += ((P_mg * P_mg) * L2_sm[:, None]).sum(dim=0)
+        e1_sm = (L_sm - L2_sm / L_sm_c).clamp(min=0.0)
+        e2_sm = (L2_sm + (L2_sm * L2_sm) / (L_sm_c * L_sm_c) - 2.0 * L3_sm / L_sm_c).clamp(min=0.0)
+        eff_sx += (P_mg * e1_sm[:, None]).sum(dim=0)
+        eff_mu2 += ((P_mg * P_mg) * e2_sm[:, None]).sum(dim=0)
 
         for r0, r1, rl, cl, vl in mat.iter_row_range(st, en):
             if rl.numel() == 0:
@@ -852,7 +1043,7 @@ def estimate_conditional_eb_dispersion_streamed(
             s_x2.scatter_add_(0, c_l, ve * ve)
             sum_xmu.scatter_add_(0, c_l, ve * mu)
 
-    return _finalize_eb_dispersion(s_x, s_x2, sum_mu2, sum_xmu, float(mat.n_obs), n_occ)
+    return _finalize_eb_dispersion(s_x, s_x2, sum_mu2, sum_xmu, eff_sx, eff_mu2)
 
 
 
@@ -875,6 +1066,8 @@ def estimate_conditional_eb_dispersion_from_clusters(
     L_sb.scatter_add_(0, sb, L_eff.double())
     L2_sb = torch.zeros(SB, dtype=torch.float64, device=device)
     L2_sb.scatter_add_(0, sb, L_eff.double() ** 2)
+    L3_sb = torch.zeros(SB, dtype=torch.float64, device=device)
+    L3_sb.scatter_add_(0, sb, L_eff.double() ** 3)
 
     nnz = row.numel()
     chunk = 16_000_000
@@ -882,6 +1075,8 @@ def estimate_conditional_eb_dispersion_from_clusters(
     s_x2 = torch.zeros(G, dtype=torch.float64, device=device)
     sum_mu2 = torch.zeros(G, dtype=torch.float64, device=device)
     sum_xmu = torch.zeros(G, dtype=torch.float64, device=device)
+    eff_sx = torch.zeros(G, dtype=torch.float64, device=device)
+    eff_mu2 = torch.zeros(G, dtype=torch.float64, device=device)
 
     for b in range(B):
         idx_b = torch.nonzero(batch_idx == b, as_tuple=False).squeeze(-1)
@@ -898,10 +1093,16 @@ def estimate_conditional_eb_dispersion_from_clusters(
             c_b = col[s0:e0][mb].long()
             Y_mg.view(-1).scatter_add_(0, state_idx[r_b] * G + c_b, val_eff[s0:e0][mb].double())
 
-        L_bm = L_sb[b * M : (b + 1) * M].clamp(min=1.0)
+        L_bm_raw = L_sb[b * M : (b + 1) * M]
+        L_bm = L_bm_raw.clamp(min=1.0)
         L2_bm = L2_sb[b * M : (b + 1) * M]
+        L3_bm = L3_sb[b * M : (b + 1) * M]
         P_mg = Y_mg / L_bm[:, None]
         sum_mu2 += ((P_mg * P_mg) * L2_bm[:, None]).sum(dim=0)
+        e1_bm = (L_bm_raw - L2_bm / L_bm).clamp(min=0.0)
+        e2_bm = (L2_bm + (L2_bm * L2_bm) / (L_bm * L_bm) - 2.0 * L3_bm / L_bm).clamp(min=0.0)
+        eff_sx += (P_mg * e1_bm[:, None]).sum(dim=0)
+        eff_mu2 += ((P_mg * P_mg) * e2_bm[:, None]).sum(dim=0)
 
         for s0 in range(0, nnz, chunk):
             e0 = min(nnz, s0 + chunk)
@@ -917,5 +1118,4 @@ def estimate_conditional_eb_dispersion_from_clusters(
             s_x2.scatter_add_(0, c_b, v_b * v_b)
             sum_xmu.scatter_add_(0, c_b, v_b * mu_b)
 
-    n_occ = float(torch.count_nonzero(L_sb).item())
-    return _finalize_eb_dispersion(s_x, s_x2, sum_mu2, sum_xmu, float(L_eff.shape[0]), n_occ)
+    return _finalize_eb_dispersion(s_x, s_x2, sum_mu2, sum_xmu, eff_sx, eff_mu2)

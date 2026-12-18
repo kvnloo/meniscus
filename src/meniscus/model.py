@@ -1,4 +1,4 @@
-"""Public Meniscus v0.6.0 estimator supporting AnnData (in-memory & backed), scipy.sparse, sample_key vs batch_key, and save/load."""
+"""Public Meniscus v0.7.0 estimator supporting AnnData (in-memory & backed), scipy.sparse, sample_key vs batch_key, and save/load."""
 from __future__ import annotations
 
 import json
@@ -20,7 +20,7 @@ from ._spectral import (
     estimate_conditional_eb_dispersion_streamed,
 )
 from ._ambient import decontaminate_ambient_spike_slab_streamed
-from ._doublet import score_doublets_nb_pu, gpu_batched_knn
+from ._doublet import score_doublets_nb_pu, gpu_batched_knn, build_ivf_index
 from ._alignment import fast_kmeans_anchors, batch_unique_safe_align
 from ._denoising import denoise_adaptive_manifold_eb, denoise_adaptive_manifold_eb_iter
 
@@ -429,6 +429,8 @@ class Meniscus:
         self.batch_label_map_ = batch_lmap
         self.sample_idx_fit_ = sample_idx_np
         self.sample_label_map_ = sample_lmap
+        self._ivf_raw_ref_ = None
+        self._ivf_z_ref_ = None
         self.fitted_ = True
 
         Z_np = Z_final.detach().cpu().numpy().astype(np.float32)
@@ -480,7 +482,11 @@ class Meniscus:
         unseen_batch: bool = False,
         copy: bool = False,
     ) -> Any:
-        """Composition-safe zero-drift online projection onto the frozen Anscombe-NB basis."""
+        """Composition-safe zero-drift online projection onto the frozen Anscombe-NB basis.
+
+        When ``unseen_batch=True``, skips reference batch-offset interpolation and does not
+        subtract cohort mean, keeping single-cell-type queries safe from collapsing to zero.
+        """
         if not self.fitted_:
             raise RuntimeError("Meniscus instance is not fitted yet. Call fit_transform first.")
 
@@ -507,10 +513,14 @@ class Meniscus:
         device = self.device
         mat_q = RowBlockMatrix(X_src, device=device, active_genes=self.active_genes_)
         # Note: multiplicative PCR scale cancels identically inside X_ig / L_i during Anscombe-NB projection!
-        Z_q, _ = project_anscombe_nb_frozen(mat_q, self.spec_state_, recenter_cohort=bool(unseen_batch))
+        Z_q, _ = project_anscombe_nb_frozen(mat_q, self.spec_state_, recenter_cohort=False)
         Z_raw_ref = self.spec_state_.get("Z")
         if not unseen_batch and len(self.phi_b_) > 1 and Z_raw_ref is not None:
-            d_q, nbr_raw = gpu_batched_knn(Z_q, Z_raw_ref, k=min(15, Z_raw_ref.shape[0]))
+            if Z_raw_ref.shape[0] > 50_000 and Z_q.shape[0] > 512 and getattr(self, "_ivf_raw_ref_", None) is None:
+                self._ivf_raw_ref_ = build_ivf_index(Z_raw_ref, seed=self.seed)
+            d_q, nbr_raw = gpu_batched_knn(
+                Z_q, Z_raw_ref, k=min(15, Z_raw_ref.shape[0]), ivf_index=getattr(self, "_ivf_raw_ref_", None)
+            )
             k_eff = d_q.shape[1]
             sig_col = min(k_eff - 1, k_eff // 2)
             sig = d_q[:, sig_col : sig_col + 1].clamp(min=1e-4)
@@ -523,7 +533,11 @@ class Meniscus:
                 Z_shift[s0:e0] = (w_loc[s0:e0, :, None] * delta_ref[nbr_raw[s0:e0]]).sum(dim=1)
             Z_q = Z_q + Z_shift
         else:
-            d_q, _ = gpu_batched_knn(Z_q, self.Z_ref_, k=min(15, self.Z_ref_.shape[0]))
+            if self.Z_ref_.shape[0] > 50_000 and Z_q.shape[0] > 512 and getattr(self, "_ivf_z_ref_", None) is None:
+                self._ivf_z_ref_ = build_ivf_index(self.Z_ref_, seed=self.seed)
+            d_q, _ = gpu_batched_knn(
+                Z_q, self.Z_ref_, k=min(15, self.Z_ref_.shape[0]), ivf_index=getattr(self, "_ivf_z_ref_", None)
+            )
         ood_score = d_q.mean(dim=1).detach().cpu().numpy().astype(np.float32)
         Z_q_np = Z_q.detach().cpu().numpy().astype(np.float32)
 
@@ -633,7 +647,9 @@ class Meniscus:
         """Compute leave-one-out adaptive-manifold Gamma-Poisson EB denoised expression rates.
 
         When ``return_sparse_operator=True``, returns ``(P_2, L)`` for ``N <= 100,000`` and
-        ``(P_1, L)`` (apply ``P_1`` twice lazily) for ``N > 100,000`` to bound sparse memory.
+        ``(P_1, L)`` for ``N > 100,000`` to bound sparse memory (to match exact leave-one-out
+        two-step denoising when applying ``P_1`` twice, subtract the self-return diagonal
+        ``d2_i = sum_j P_1[i, j] * P_1[j, i]`` from both numerator and denominator).
         """
         X_csr, Z_use, b_np, phi_use, gene_indices = self._resolve_denoise_inputs(
             data, layer, batch_key, batch_idx, Z, genes, sample_key=sample_key, sample_idx=sample_idx
@@ -694,7 +710,7 @@ class Meniscus:
             return [[k, int(v), isinstance(k, int)] for k, v in m.items()]
 
         meta = {
-            "version": "0.6.0",
+            "version": "0.7.0",
             "seed": int(self.seed),
             "n_vars_full": int(self.n_vars_full_),
             "K_star": int(self.K_star_),
@@ -725,6 +741,12 @@ class Meniscus:
         }
         if self.var_names_ is not None:
             arrays["var_names"] = np.asarray(self.var_names_, dtype=np.str_)
+        for attr_name, key_pfx in (("_ivf_z_ref_", "ivf_z"), ("_ivf_raw_ref_", "ivf_raw")):
+            idx_obj = getattr(self, attr_name, None)
+            if idx_obj is not None:
+                arrays[f"{key_pfx}_centroids"] = idx_obj["centroids"].detach().cpu().numpy().astype(np.float32)
+                arrays[f"{key_pfx}_ref_ord"] = idx_obj["ref_ord"].detach().cpu().numpy().astype(np.int64)
+                arrays[f"{key_pfx}_list_starts"] = np.asarray(idx_obj["list_starts"], dtype=np.int64)
         np.savez(out_path, **arrays)
         return out_path
 
@@ -771,5 +793,19 @@ class Meniscus:
             m.M_lin_ = int(meta["M_lin"])
             m.batch_label_map_ = _dec_map(meta.get("batch_label_map"))
             m.sample_label_map_ = _dec_map(meta.get("sample_label_map"))
+            m._ivf_z_ref_ = None
+            m._ivf_raw_ref_ = None
+            for attr_name, key_pfx, ref_t in (
+                ("_ivf_z_ref_", "ivf_z", m.Z_ref_),
+                ("_ivf_raw_ref_", "ivf_raw", m.spec_state_["Z"]),
+            ):
+                if f"{key_pfx}_centroids" in data.files:
+                    ro = torch.as_tensor(data[f"{key_pfx}_ref_ord"], dtype=torch.long, device=dev)
+                    setattr(m, attr_name, {
+                        "centroids": torch.as_tensor(data[f"{key_pfx}_centroids"], dtype=torch.float32, device=dev),
+                        "ref_ord": ro,
+                        "X_ref_ord": ref_t[ro],
+                        "list_starts": np.asarray(data[f"{key_pfx}_list_starts"], dtype=np.int64),
+                    })
             m.fitted_ = True
             return m

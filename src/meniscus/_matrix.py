@@ -188,11 +188,23 @@ class RowBlockMatrix:
                 torch.empty(0, dtype=torch.int32, device=self.device),
                 torch.empty(0, dtype=torch.float32, device=self.device),
             )
-        # Fast row expansion directly from CSR indptr (avoids tocoo() extra copy!)
         counts = np.diff(sub.indptr).astype(np.int64)
-        rows = np.repeat(np.arange(sub.shape[0], dtype=np.int32), counts)
         cols = np.asarray(sub.indices, dtype=np.int32)
         vals = np.asarray(sub.data, dtype=np.float32)
+        if self.device.type == "cuda":
+            # Expand row indices on GPU from compact indptr counts (eliminates CPU np.repeat & 1/3 PCIe H2D)
+            cnt_t = torch.as_tensor(counts, dtype=torch.int64, device=self.device)
+            rows_t = torch.repeat_interleave(
+                torch.arange(sub.shape[0], dtype=torch.int32, device=self.device),
+                cnt_t,
+                output_size=int(sub.nnz),
+            )
+            return (
+                rows_t,
+                torch.as_tensor(cols, dtype=torch.int32, device=self.device),
+                torch.as_tensor(vals, dtype=torch.float32, device=self.device),
+            )
+        rows = np.repeat(np.arange(sub.shape[0], dtype=np.int32), counts)
         return (
             torch.as_tensor(rows, dtype=torch.int32, device=self.device),
             torch.as_tensor(cols, dtype=torch.int32, device=self.device),

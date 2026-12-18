@@ -2,6 +2,13 @@
 
 All notable changes to Meniscus (`meniscus-sc`).
 
+## v0.7.0 (2026-12-17)
+
+- Self-stopping single-pass block-Krylov `A^T A` SVD with CGS2 re-orthogonalization, Ritz recycling, and matched converged null sketch (`1.37x` at 100k, `2.38x` at 412k, `1.80x` at 1.06M cells / 2.234B nnz).
+- Cached IVF-Flat index persisted without pickle cuts `transform(1k)` on 1.06M cells `1,649 -> 214 ms` warm (`7.71x`).
+- Profile-alpha LLR + deterministic binomial-thinned `sep_sp`: 16 Xi & Li doublets up (`AUROC 0.8099`, `AUPRC 0.5412`, `F1 0.4906`), SRA runaway cut `3.2–4.8x` (`SRX20787342 16.5% -> 3.44%`, `SRX5779277 8.4% -> 0.00%`, `SRX18945634 6.4% -> 2.03%`), `0/40` NB nulls, and `60k x 3k` Poisson null `K_raw = 0`.
+- Molecule-scale ambient fixes (`HEK293T` false ambient `0.00271 -> 0.00076`, `heart_1k_v3` `69.4% / 70.2%` with halved seed spread), exact 2-step LOO (`8.7% -> 4e-7` self-leak), and exact Kish ESS Bessel denominators.
+
 ## v0.6.0 — 2026-12-17
 
 - **Past the 2^31-nonzero wall:** row-block streamed CSR shards and `backed='r'` AnnData run 1.06M real-density cells (2.234B nnz) in 18.65 GB VRAM and 31.6 GB RSS.

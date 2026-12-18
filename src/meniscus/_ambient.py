@@ -173,7 +173,7 @@ def _solve_sample_ambient_em(
 
     for _ in range(n_em):
         lam_amb = (a_bar_c[:, None] * p_amb_b[None, :]).clamp(min=1e-8)
-        q_amb = (1.0 - torch.exp(-(phi_val * lam_amb))).clamp(1e-7, 1.0 - 1e-7)
+        q_amb = (1.0 - torch.exp(-lam_amb)).clamp(1e-7, 1.0 - 1e-7)
         ll_det = torch.where(
             d_hat > q_amb,
             D_cg * torch.log(d_hat / q_amb)
@@ -239,7 +239,7 @@ def _solve_sample_ambient_em(
         pi_sil_cl = pi_sil_raw.clamp(1e-6, 1.0 - 1e-6)
         log_prior_odds = torch.log(pi_sil_cl / (1.0 - pi_sil_cl))
 
-    Y_slab_cg = (Y_cg - N_bc[:, None] * a_bar_c[:, None] * p_amb_b[None, :]).clamp(min=0.0)
+    Y_slab_cg = (Y_cg - N_bc[:, None] * a_bar_c[:, None] * p_amb_b[None, :]).clamp(min=0.0) * (1.0 - q_sil)
     P_slab_cg = Y_slab_cg / Y_slab_cg.sum(dim=1, keepdim=True).clamp(min=1.0)
     return p_amb_b, q_sil, a_bar_c, P_slab_cg
 
@@ -368,7 +368,7 @@ def decontaminate_ambient_spike_slab_streamed(
             sw_b = singlet_w[r_g].double()
             flat = lin_idx[r_g] * G_act + c_l
             Y_cg.view(-1).scatter_add_(0, flat, ve * sw_b)
-            D_cg.view(-1).scatter_add_(0, flat, sw_b)
+            D_cg.view(-1).scatter_add_(0, flat, (ve >= 0.5).double() * sw_b)
             p_bulk_s.scatter_add_(0, c_l, ve)
             L_act_s.scatter_add_(0, r_loc, ve)
 
@@ -529,8 +529,9 @@ def decontaminate_ambient_spike_slab(
             c_b = col[s0:e0][mb].long()
             sw_b = singlet_w[r_b].double()
             flat = lin_idx[r_b] * G + c_b
-            Y_cg.view(-1).scatter_add_(0, flat, val_eff[s0:e0][mb].double() * sw_b)
-            D_cg.view(-1).scatter_add_(0, flat, sw_b)
+            ve_b = val_eff[s0:e0][mb].double()
+            Y_cg.view(-1).scatter_add_(0, flat, ve_b * sw_b)
+            D_cg.view(-1).scatter_add_(0, flat, (ve_b >= 0.5).double() * sw_b)
 
         p_emp_s = p_emp_all[b] if p_emp_all is not None else None
         p_amb_b, q_sil, a_bar_c, P_slab_cg = _solve_sample_ambient_em(

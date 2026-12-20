@@ -16,6 +16,13 @@ Built on row-block streamed sparse shards (under 2^31 nonzeros per shard, with b
   <img src="figures/fig1_architecture_and_scaling.png" alt="Meniscus Architecture and Scaling" width="100%">
 </p>
 
+
+## Known issues (0.7.0)
+
+- **Results depend on the random seed:** On `10x_pbmc_5p_v2` (10,548 cells), same-seed repeats (`seed = 0` vs. `0`) are nearly exact (with empty droplets: 15-NN Jaccard 0.9998, 4 of 619 doublet flips, max `|d_ambient|` **0.0023**; de novo: 0.9999, 2 of 618 flips). Changing only the random seed across 0, 1, 2, 7, and 42 shifts individual cells' ambient share by up to **0.8827** (with empty) / **0.8831** (de novo) and flips **77 (11.8%)** / **79 (12.1%)** of union doublet calls.
+- **Results depend on gene (column) order:** Shuffling gene columns on `10x_pbmc_5p_v2` lowers 15-NN neighbor overlap to **0.6834** (with empty) / **0.6469** (de novo), with **56** / **78** doublet flips.
+- **Structureless real-depth Poisson null rank:** On a real-depth 10,548-cell structureless Poisson null, v0.7.0 calls 0 of 10,548 doublets but returns **`K_raw = 4`** rather than `0` (on synthetic uniform/wide-depth nulls listed below, `K_raw = 0`). On multi-type PBMC 5× depth thinning, doublet probability correlates with depth (Spearman r = +0.287; low-depth quartile 4.59% vs. high-depth 7.04%).
+
 ## Why Meniscus
 
 - **Zero tuning knobs:** PCR scaling (`phi_s`), gene weights, spectral rank (K* in 2 to 128), doublet probabilities, lineage count, ambient fractions, ridge penalties, and denoising shrinkage are estimated from raw counts.
@@ -112,11 +119,25 @@ rho = out["ambient_fraction"]
 
 ## Benchmarks
 
+### Independent Open Benchmark (v0.7.0, Audited)
+
+On the independent open benchmark (`meniscus-sc==0.7.0` from PyPI, default `Meniscus(device='auto').fit_transform(...)`):
+
+- **Wins — Held-out count prediction (molecular CV, exact matched 2,000 genes, 4/4 splits):** #1 lowest Poisson deviance on all 4 splits (`PBMC p = 0.9`: **0.4121** vs. `scVI` 0.4180, `MAGIC` 0.4399; `p = 0.5`: **0.8222** vs. `scVI` 0.8601; `Neuron p = 0.9`: **0.5226** vs. `scVI` 0.5248; `p = 0.5`: **0.9318** vs. `scVI` 0.9647), running in **1.6–3.1 s** vs. **115.3–132.7 s** for `scVI` (`MAGIC` wins `mse_sqrt_cp10k` and `gene_pearson_r`).
+- **Wins — Hashtag-labeled doublets (`gse152981_pbmc_hto_dbl`, 15,831 cells, 2,529 HTO doublets):** #2 overall (AUROC **0.7591**, AUPRC **0.4809**, Brier 0.1134), behind only `Solo` (AUROC 0.7806, AUPRC 0.5231) and ahead of all 4 CPU/R tools (`scds` 0.4686, `scDblFinder` 0.4451, `Scrublet` 0.3993, `DoubletFinder` 0.3075); trails `Solo`/`scDblFinder`/`scds` on automatic-threshold `F1_auto` (0.4166 vs. 0.5569 / 0.4695 / 0.4663).
+- **Wins — Empty-droplet null (5,000 droplets, NB r = 10):** **0 of 5,000 (0.00%)** false calls (`K_raw = 0`, `K* = 2`), vs. `Scrublet` 5, `DoubletFinder` 200 (fixed `nExp`), `scDblFinder` **336**, and `scds` **914**.
+- **Wins — Mouse-brain multiome ambient removal (`10x_e18_mouse_brain_multiome`, `min100`):** #1 with empty droplets (**67.62%** removal / **95.55%** retention in 1.9 s; de novo 66.33% / 96.10%) ahead of `scAR` (67.61% / 89.81%), `decontX` (59.76% / 96.38%), and `SoupX` (47.73% / 97.69%).
+- **Losses — Species-mixing barnyard doublets (`sc3_v3_nextgem_hgmm10k_dbl`, 11,165 cells, 497 true doublets, QC >= 5k UMI):** AUPRC **0.7151** (AUROC 0.9810, `F1_auto` 0.7131) trails all 4 CPU/R tools by **−15.6 to −26.6 pp**: `scDblFinder` 0.9808, `scds` 0.9636, `Scrublet` 0.9201, and `DoubletFinder` 0.8713 (ahead of `Solo` 0.6215).
+- **Losses — Ambient removal on 4 of 5 unseen datasets (`min100` / cross-species, with higher retention):** On `sc3_v3_nextgem_hgmm10k`, Meniscus **82.22% / 82.39%** (retention **99.14% / 99.16%**) trails `scAR` (98.97% / 99.02%) and `SoupX` (91.17% / 98.63%); on `10x_pbmc_5p_v2`, **62.58% / 63.59%** (ret **97.79% / 97.76%**) trails `decontX` (74.17% / 98.14%) and `scAR` (68.77% / 92.05%); on `10x_20k_pbmc_ht_nextgem`, **61.97% / 63.20%** (ret **94.74% / 94.87%**) trails `scAR` (83.32% / 91.59%) and `decontX` (73.88% / 97.07%); on `10x_heart_10k_v3`, **56.28%** (empty, ret **98.04%**) trails `decontX` (61.31% / 99.70%). Meniscus retains more on-target counts than `scAR` (95–99% vs. 90–96%, and `scAR` does not preserve zeros on 8–26M entries). On `parse_10x_organoid` cross-platform integration, total scIB is 0.6624 vs. `scVI` 0.6723.
+
+---
+
+
 All `Meniscus` v0.7.0 results are recorded in `benchmarks/benchmark_results.json` (`v070_verified_runs`, NVIDIA H100 80 GB GPU, single seeded run per dataset except 5-seed `heart_1k_v3` and multi-seed nulls). Incumbent baselines (`SoupX`, `Scrublet`, `Scanpy`, `PCA + Harmony`, `scVI`) are fixed reference measurements in `v050_reference_baselines` on identical datasets.
 
 *(Figures 1–3 display the v0.5.0 plates; updated v0.7.0 numerical tables are reported below.)*
 
-### 1. Ambient RNA Decontamination (4 Real 10x Datasets + 1-Type Control)
+### 1. Ambient RNA Decontamination — Internal Panel (4 Real 10x Datasets + 1-Type Control)
 
 `SoupX` runs in its strongest cluster-level configuration using Leiden clusters and oracle marker-set contamination estimation. `Meniscus` uses zero manual markers or clustering parameters and runs identically with or without empty droplets.
 
@@ -147,7 +168,7 @@ Per-dataset breakdown (AUROC / AUPRC / `F1_auto`):
 - **Held-Out:** `HEK-HMEC-MULTI` 0.833 / 0.527 / 0.544, `HMEC-rep-MULTI` 0.731 / 0.596 / 0.085, `J293t-dm` 0.534 / 0.228 / 0.235, `hm-12k` 0.997 / 0.961 / 0.851, `mkidney-ch` 0.726 / 0.615 / 0.443, `pbmc-1B-dm` 0.809 / 0.372 / 0.445, `pbmc-2ctrl-dm` 0.925 / 0.660 / 0.669, `pbmc-2stim-dm` 0.924 / 0.651 / 0.665.
 - **Homogeneous SRA libraries (`seed=42`, raw EM counts):** Purified CAR-T (`SRX20787342`) drops from 16.5% to 3.44%, Hypothalamus Drop-seq (`SRX5779277`) from 8.4% to 0.00%, Mouse Paw Skin (`SRX18945634`) from 6.4% to 2.03%, and Skin (`SRX15182493`) from 6.0% to 5.71%.
 - **Null calibration:** On wide-depth NB noise (L = 1,000, G = 800, 20 seeds each), false-doublet rates are 0/20 (max 0.00%) at sigma = 0.7 and 0/20 (max 0.00%) at sigma = 0.8 (K_raw = 0 on all 40 seeds).
-- **Large & tiny nulls:** On a 60,000 x 3,000 pure Poisson null, K_raw = 0 with 0.0000% false doublets (8.00 s). On tiny capture lanes (10 seeds each), n = 30 has 1/10 above 20% (max 30.0%); n = 60 and n = 100 are 0/10 (max 0.0%).
+- **Large & tiny nulls:** On a synthetic 60,000 x 3,000 pure Poisson null, K_raw = 0 with 0.0000% false doublets (8.00 s) (note: on the real-depth 10,548-cell Poisson null, v0.7.0 returns K_raw = 4 with 0 false doublets; see Known issues). On tiny capture lanes (10 seeds each), n = 30 has 1/10 above 20% (max 30.0%); n = 60 and n = 100 are 0/10 (max 0.0%).
 
 <p align="center">
   <img src="figures/fig2_ambient_and_doublets.png" alt="Meniscus Ambient Decontamination and Doublet Detection" width="100%">

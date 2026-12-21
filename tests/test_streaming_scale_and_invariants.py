@@ -150,7 +150,8 @@ def test_bls_in_support_mixture_proportion_estimator_accuracy_and_no_runaway():
     r_syn = rng.uniform(5.0, 15.0, 2000)
     prob, pi_hat = _calibrate_bls_in_support(r_obs, r_syn, r_obs, c_sup=1.0, sep_sp=3.0)
     assert 0.07 <= pi_hat <= 0.13, f"Expected pi_hat ~ 0.10, got {pi_hat:.4f}"
-    assert float(prob[1800:].mean()) > 0.75 and float(prob[:1800].mean()) < 0.08
+    # Exact unclipped Bayes posterior at pi=0.10, lr~10 gives 0.1*10 / (0.9 + 1.0) = 0.526 (no hard clip at 1.0)
+    assert float(prob[1800:].mean()) > 0.45 and float(prob[:1800].mean()) < 0.08 and float(prob.max()) < 1.0
     # Zero two-tier fallback cliff when off-support mass exceeds p_syn_ge (returns 0.0 cleanly)
     _, pi_empty = _calibrate_bls_in_support(np.ones(200), np.full(200, 0.1), np.ones(200), c_sup=0.25, sep_sp=3.0)
     assert pi_empty == 0.0

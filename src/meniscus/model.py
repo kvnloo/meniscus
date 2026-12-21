@@ -1,4 +1,4 @@
-"""Public Meniscus v0.7.0 estimator supporting AnnData (in-memory & backed), scipy.sparse, sample_key vs batch_key, and save/load."""
+"""Public Meniscus v0.8.0 estimator supporting AnnData (in-memory & backed), scipy.sparse, sample_key vs batch_key, and save/load."""
 from __future__ import annotations
 
 import json
@@ -35,15 +35,41 @@ def _is_backed_matrix(X: Any) -> bool:
 
 
 def _warn_if_non_integer(sample_vals: np.ndarray) -> None:
-    """Emit a single clear warning if input appears log-transformed or normalized rather than raw counts."""
+    """Emit a single clear UserWarning if input contains fractional entries or is strictly binary 0/1."""
     if sample_vals.size == 0:
         return
-    sub = sample_vals[: min(sample_vals.size, 100_000)]
-    frac_non_int = float(np.mean(np.abs(sub - np.rint(sub)) > 1e-3))
-    if frac_non_int > 0.05 and float(sub.max()) < 25.0:
+    n_tot = int(sample_vals.size)
+    n_non_int = 0
+    n_nz = 0
+    all_ones = True
+    max_val = 0.0
+    chunk = 4_000_000
+    for s0 in range(0, n_tot, chunk):
+        sub = sample_vals[s0 : min(n_tot, s0 + chunk)]
+        nz = sub[sub > 0.0]
+        if nz.size == 0:
+            continue
+        n_nz += int(nz.size)
+        n_non_int += int(np.count_nonzero(np.abs(nz - np.rint(nz)) > 1e-4))
+        c_max = float(nz.max())
+        if c_max > max_val:
+            max_val = c_max
+        if all_ones and (c_max != 1.0 or float(nz.min()) != 1.0):
+            all_ones = False
+    if n_nz == 0:
+        return
+    if n_non_int > 0:
+        frac_non_int = float(n_non_int) / float(n_nz)
         warnings.warn(
-            "Input matrix appears non-integer/log-normalized (max < 25 and >5% fractional entries). "
-            "Meniscus count physics expects raw non-negative UMI or read counts.",
+            f"Input matrix contains fractional entries ({100.0 * frac_non_int:.2f}% non-integer; "
+            f"max={max_val:.3g}). Meniscus count physics expects raw non-negative molecule counts.",
+            UserWarning,
+            stacklevel=3,
+        )
+    elif all_ones:
+        warnings.warn(
+            "Input matrix appears strictly binary (all nonzero entries equal 1). "
+            "Meniscus count physics expects raw non-negative molecule counts.",
             UserWarning,
             stacklevel=3,
         )
@@ -66,8 +92,6 @@ def _to_clean_csr(X: Any, check_non_int: bool = False) -> sp.csr_matrix:
     else:
         arr = np.asarray(X, dtype=np.float32)
         validate_sparse_data(arr)
-        if check_non_int:
-            _warn_if_non_integer(arr[arr > 0])
         X_csr = sp.csr_matrix(arr)
     validate_sparse_data(X_csr.data)
     if check_non_int:
@@ -178,6 +202,8 @@ class Meniscus:
         self.device = resolve_device(device)
         self.seed = int(seed)
         self.fitted_ = False
+        self.sample_key_: str | None = None
+        self.has_latent_structure_: bool = False
 
     def fit_transform(
         self,
@@ -352,31 +378,63 @@ class Meniscus:
         K_star = spec_raw["K_star"]
         K_raw = spec_raw["K_raw"]
 
-        # 4. Per-capture-channel PU Doublet Detection on frozen Anscombe-NB basis (in-support BLS MPE)
-        dbl = score_doublets_nb_pu(mat, phi_s, spec_raw, sample_starts, S, G_act, seed=self.seed)
-        doublet_prob = dbl["doublet_prob"]
-        singlet_w = (1.0 - doublet_prob).clamp(min=0.05)
+        has_latent_structure = bool(K_star > 0)
+        if not has_latent_structure:
+            # Rank test detected no latent biological structure (K_raw == 0): emit (N, 0) Z with zero fabricated structure.
+            doublet_prob = torch.zeros(N_full, dtype=torch.float32, device=device)
+            dbl = {
+                "doublet_prob": doublet_prob,
+                "log_bf": torch.zeros(N_full, dtype=torch.float32, device=device),
+                "pi_d_batch": torch.zeros(S, dtype=torch.float32, device=device),
+            }
+            if ep_act is not None:
+                # Single homogeneous population with user-supplied empty droplets: run M=1 ambient EM directly.
+                state_amb = torch.zeros(N_full, dtype=torch.long, device=device)
+                singlet_w = torch.ones(N_full, dtype=torch.float32, device=device)
+                amb = decontaminate_ambient_spike_slab_streamed(
+                    mat, phi_cell, state_amb, singlet_w, sample_starts, L_eff, theta_g, 1, S, G_act, G_full, active_idx,
+                    empty_profile=ep_act, phi_s=phi_s, n_em=6, materialize_clean=(materialize_clean and not is_backed),
+                )
+            else:
+                if materialize_clean and not is_backed:
+                    X_clean_raw = X_src.tocsr().astype(np.float32).copy()
+                    if s_order is not None:
+                        X_clean_raw = X_clean_raw[s_order].tocsr()
+                else:
+                    X_clean_raw = None
+                amb = {
+                    "X_clean": X_clean_raw,
+                    "ambient_fraction": torch.zeros(N_full, dtype=torch.float32, device=device),
+                    "p_amb": torch.zeros((S, G_act), dtype=torch.float32, device=device),
+                    "M_lin": 1,
+                }
+            Z_final_ord = spec_raw["Z"]
+        else:
+            # 4. Per-capture-channel PU Doublet Detection on frozen asinh-NB-Pearson basis (in-support BLS MPE)
+            dbl = score_doublets_nb_pu(mat, phi_s, spec_raw, sample_starts, S, G_act, seed=self.seed)
+            doublet_prob = dbl["doublet_prob"]
+            singlet_w = (1.0 - doublet_prob).clamp(min=0.05)
 
-        # 5. Cached Harmonic-JSD Lineage Hurdle-NB Sparse Ambient Decontamination (per physical capture channel)
-        Z_for_amb = (
-            batch_unique_safe_align(spec_raw["Z"], b_idx, singlet_w, B, n_rounds=3, seed=self.seed)
-            if B > 1
-            else spec_raw["Z"]
-        )
-        state_amb = fast_kmeans_anchors(Z_for_amb, M_micro, seed=self.seed)
-        M_amb = int(state_amb.max().item()) + 1
-        amb = decontaminate_ambient_spike_slab_streamed(
-            mat, phi_cell, state_amb, singlet_w, sample_starts, L_eff, theta_g, M_amb, S, G_act, G_full, active_idx,
-            empty_profile=ep_act, phi_s=phi_s, n_em=6, materialize_clean=(materialize_clean and not is_backed),
-        )
-        del Z_for_amb
+            # 5. Cached Harmonic-JSD Lineage Hurdle-NB Sparse Ambient Decontamination (per physical capture channel)
+            Z_for_amb = (
+                batch_unique_safe_align(spec_raw["Z"], b_idx, singlet_w, B, n_rounds=3, seed=self.seed)
+                if B > 1
+                else spec_raw["Z"]
+            )
+            state_amb = fast_kmeans_anchors(Z_for_amb, M_micro, seed=self.seed)
+            M_amb = int(state_amb.max().item()) + 1
+            amb = decontaminate_ambient_spike_slab_streamed(
+                mat, phi_cell, state_amb, singlet_w, sample_starts, L_eff, theta_g, M_amb, S, G_act, G_full, active_idx,
+                empty_profile=ep_act, phi_s=phi_s, n_em=6, materialize_clean=(materialize_clean and not is_backed),
+            )
+            del Z_for_amb
 
-        # 6. Exact Block-Coordinate Z_orig Ridge-Intercept Cross-Batch Alignment (on batch_idx, weighted by singlet_w)
-        Z_final_ord = (
-            batch_unique_safe_align(spec_raw["Z"], b_idx, singlet_w, B, n_rounds=10, seed=self.seed)
-            if B > 1
-            else spec_raw["Z"]
-        )
+            # 6. Exact Block-Coordinate Z_orig Ridge-Intercept Cross-Batch Alignment (on batch_idx, weighted by singlet_w)
+            Z_final_ord = (
+                batch_unique_safe_align(spec_raw["Z"], b_idx, singlet_w, B, n_rounds=10, seed=self.seed)
+                if B > 1
+                else spec_raw["Z"]
+            )
         mat.clear_cache()
 
         # Restore original cell order if sample grouping permuted rows
@@ -402,6 +460,17 @@ class Meniscus:
         theta_full = np.full(G_full, float(torch.median(theta_g).item()), dtype=np.float32)
         theta_full[active_genes] = theta_g.detach().cpu().numpy()
 
+        def _expand_gene_vec(t_act: torch.Tensor) -> np.ndarray:
+            arr = np.zeros(G_full, dtype=np.float32)
+            arr[active_genes] = t_act.detach().cpu().numpy().astype(np.float32)
+            return arr
+
+        gene_weight_full = _expand_gene_vec(spec_raw["gene_weight"])
+        gene_sig_full = _expand_gene_vec(spec_raw["gene_significance"])
+        gene_amp_full = _expand_gene_vec(spec_raw["gene_amplitude"])
+        gene_fwin_full = _expand_gene_vec(spec_raw["gene_within_batch_share"])
+        gene_svd_scale_full = _expand_gene_vec(spec_raw["w_g"])
+
         # Freeze reference state for exact zero-drift online transform() and save()/load()
         self.spec_state_ = {k: (v.detach() if isinstance(v, torch.Tensor) else v) for k, v in spec_raw.items()}
         self.active_genes_ = active_genes
@@ -409,6 +478,11 @@ class Meniscus:
         self.var_names_ = np.asarray(adata.var_names, dtype=str) if is_ad else None
         self.theta_g_ = theta_g.detach()
         self.theta_full_ = theta_full
+        self.gene_weight_ = gene_weight_full
+        self.gene_significance_ = gene_sig_full
+        self.gene_amplitude_ = gene_amp_full
+        self.gene_within_batch_share_ = gene_fwin_full
+        self.gene_svd_scale_ = gene_svd_scale_full
         self.phi_s_ = phi_s.detach().cpu().numpy().astype(np.float32)
         # Backward-compatible phi_b_ mapping (equals phi_s_ when sample == batch; median per batch otherwise)
         if sample_key is None and sample_idx is None:
@@ -423,12 +497,14 @@ class Meniscus:
         self.p_amb_ = amb["p_amb"].detach()
         self.K_star_ = K_star
         self.K_raw_ = K_raw
+        self.has_latent_structure_ = has_latent_structure
         self.M_lin_ = amb["M_lin"]
         self.Z_ref_ = Z_final.detach()
         self.batch_idx_fit_ = batch_idx_np
         self.batch_label_map_ = batch_lmap
         self.sample_idx_fit_ = sample_idx_np
         self.sample_label_map_ = sample_lmap
+        self.sample_key_ = sample_key if sample_key is not None else batch_key
         self._ivf_raw_ref_ = None
         self._ivf_z_ref_ = None
         self.fitted_ = True
@@ -447,9 +523,15 @@ class Meniscus:
             adata.obs["meniscus_predicted_doublet"] = pred_dbl_np
             adata.obs["meniscus_doublet_score"] = dbl_score_np
             adata.var["meniscus_theta"] = theta_full
+            adata.var["meniscus_gene_weight"] = gene_weight_full
+            adata.var["meniscus_gene_significance"] = gene_sig_full
+            adata.var["meniscus_gene_amplitude"] = gene_amp_full
+            adata.var["meniscus_gene_within_batch_share"] = gene_fwin_full
+            adata.var["meniscus_gene_svd_scale"] = gene_svd_scale_full
             adata.uns["meniscus"] = {
                 "K_star": int(K_star),
                 "K_raw": int(K_raw),
+                "has_latent_structure": bool(has_latent_structure),
                 "n_selected_genes": int(spec_raw["n_selected_genes"]),
                 "M_lin": int(amb["M_lin"]),
                 "phi_b": self.phi_b_.tolist(),
@@ -467,10 +549,16 @@ class Meniscus:
             "doublet_log_bf": dbl_score_np,
             "pi_d_batch": dbl["pi_d_batch"].detach().cpu().numpy(),
             "theta_g": theta_full,
+            "gene_weight": gene_weight_full,
+            "gene_significance": gene_sig_full,
+            "gene_amplitude": gene_amp_full,
+            "gene_within_batch_share": gene_fwin_full,
+            "gene_svd_scale": gene_svd_scale_full,
             "phi_b": self.phi_b_,
             "phi_s": self.phi_s_,
             "K_star": int(K_star),
             "K_raw": int(K_raw),
+            "has_latent_structure": bool(has_latent_structure),
             "n_selected_genes": int(spec_raw["n_selected_genes"]),
             "M_lin": int(amb["M_lin"]),
         }
@@ -481,6 +569,10 @@ class Meniscus:
         layer: str | None = None,
         unseen_batch: bool = False,
         copy: bool = False,
+        sample_key: str | None = None,
+        sample_idx: Any | None = None,
+        batch_key: str | None = None,
+        batch_idx: Any | None = None,
     ) -> Any:
         """Composition-safe zero-drift online projection onto the frozen Anscombe-NB basis.
 
@@ -511,9 +603,85 @@ class Meniscus:
                 raise ValueError("Query AnnData var_names do not match fit_transform gene order; align genes first.")
 
         device = self.device
+        N_q = int(X_src.shape[0])
+        n_act = int(len(self.active_genes_))
         mat_q = RowBlockMatrix(X_src, device=device, active_genes=self.active_genes_)
-        # Note: multiplicative PCR scale cancels identically inside X_ig / L_i during Anscombe-NB projection!
-        Z_q, _ = project_anscombe_nb_frozen(mat_q, self.spec_state_, recenter_cohort=False)
+
+        # Resolve per-cell PCR amplification factor phi_q so asinh-NB-Pearson projection matches fit() molecule scale:
+        #   1) Known sample/batch labels -> exact fitted phi_s_ (unseen labels estimated on their own query cells);
+        #   2) Single-sample reference (when unseen_batch=False) -> exact fitted phi_s_[0];
+        #   3) Unseen cohort or unlabeled multi-sample query -> estimate phi_q directly on query counts.
+        q_labels = None
+        if sample_idx is not None:
+            q_labels = np.asarray(sample_idx)
+        elif batch_idx is not None:
+            q_labels = np.asarray(batch_idx)
+        elif is_ad:
+            eff_key = sample_key or batch_key or getattr(self, "sample_key_", None)
+            if eff_key is not None and eff_key in adata_q.obs.columns:
+                q_labels = np.asarray(adata_q.obs[eff_key])
+
+        s_lmap = getattr(self, "sample_label_map_", None) or {}
+        phi_q = torch.ones(N_q, dtype=torch.float32, device=device)
+        if q_labels is not None and len(q_labels) == N_q and not unseen_batch and len(s_lmap) > 0:
+            unseen_mask = np.zeros(N_q, dtype=bool)
+            for i_row, raw_lbl in enumerate(q_labels):
+                sid = s_lmap.get(raw_lbl)
+                if sid is None:
+                    sid = s_lmap.get(str(raw_lbl))
+                if sid is None and isinstance(raw_lbl, (np.integer, int)):
+                    sid = s_lmap.get(int(raw_lbl))
+                if sid is not None and 0 <= sid < len(self.phi_s_):
+                    phi_q[i_row] = float(self.phi_s_[sid])
+                else:
+                    unseen_mask[i_row] = True
+            if np.any(unseen_mask):
+                u_idx = np.flatnonzero(unseen_mask)
+                mat_u = RowBlockMatrix(X_src, device=device, active_genes=self.active_genes_, row_order=u_idx)
+                phi_u = estimate_batch_pcr_factor(mat_u, np.array([0, len(u_idx)], dtype=np.int64), 1, n_act)
+                phi_q[torch.as_tensor(u_idx, dtype=torch.long, device=device)] = float(phi_u[0].item())
+        elif not unseen_batch and len(self.phi_s_) == 1:
+            phi_q.fill_(float(self.phi_s_[0]))
+        else:
+            # Self-contained scale-invariant per-cell PCR amplification factor from low-expected-count NB Fano
+            # fixed-point (no sample labels, no reference-cell distance lookup; works identically on unseen held-out cells):
+            # on genes with mu_eff = (L_i / phi_i) * p_glob_g <= 0.5, E[X^2] / E[X * (1 + mu_eff*(1 + 1/th))] = phi_i.
+            p_glob_ref = self.spec_state_["p_glob"].double()
+            th_ref = max(float(self.spec_state_["th_med"]), 1.0)
+            L_raw_q = torch.zeros(N_q, dtype=torch.float64, device=device)
+            for r0, r1, rl, cl, vl in mat_q.iter_blocks():
+                if rl.numel() > 0:
+                    L_raw_q.scatter_add_(0, rl.long() + r0, vl.double())
+            phi_c = torch.ones(N_q, dtype=torch.float64, device=device)
+            for _ in range(5):
+                num_f = torch.zeros(N_q, dtype=torch.float64, device=device)
+                den_f = torch.zeros(N_q, dtype=torch.float64, device=device)
+                for r0, r1, rl, cl, vl in mat_q.iter_blocks():
+                    if rl.numel() == 0:
+                        continue
+                    rg = rl.long() + r0
+                    cs = cl.long()
+                    vd = vl.double()
+                    mu_eff = (L_raw_q[rg] / phi_c[rg]) * p_glob_ref[cs]
+                    mk = mu_eff <= 0.5
+                    if mk.any():
+                        r_m = rg[mk]
+                        v_m = vd[mk]
+                        mu_m = mu_eff[mk]
+                        num_f.scatter_add_(0, r_m, v_m * v_m)
+                        den_f.scatter_add_(0, r_m, v_m * (1.0 + mu_m * (1.0 + 1.0 / th_ref)))
+                phi_c = torch.where(den_f > 0.0, (num_f / den_f.clamp(min=1.0)).clamp(min=1.0), phi_c)
+            phi_q = phi_c.float()
+
+        if self.K_star_ == 0:
+            Z_q_np = np.empty((N_q, 0), dtype=np.float32)
+            ood_score = np.zeros(N_q, dtype=np.float32)
+            if is_ad and not is_backed:
+                adata_q.obsm["X_meniscus"] = Z_q_np
+                adata_q.obs["meniscus_ood_distance"] = ood_score
+                return adata_q
+            return {"Z": Z_q_np, "ood_distance": ood_score}
+        Z_q, _ = project_anscombe_nb_frozen(mat_q, self.spec_state_, recenter_cohort=False, phi_cell=phi_q)
         Z_raw_ref = self.spec_state_.get("Z")
         if not unseen_batch and len(self.phi_b_) > 1 and Z_raw_ref is not None:
             if Z_raw_ref.shape[0] > 50_000 and Z_q.shape[0] > 512 and getattr(self, "_ivf_raw_ref_", None) is None:
@@ -654,6 +822,20 @@ class Meniscus:
         X_csr, Z_use, b_np, phi_use, gene_indices = self._resolve_denoise_inputs(
             data, layer, batch_key, batch_idx, Z, genes, sample_key=sample_key, sample_idx=sample_idx
         )
+        if Z_use.shape[1] == 0:
+            # Structureless fit (K_raw == 0): exact global-pool Gamma-Poisson EB shrinkage toward L_i * p_glob_g.
+            L_row = np.asarray(X_csr.sum(axis=1), dtype=np.float64).ravel()
+            p_full = np.zeros(self.n_vars_full_, dtype=np.float64)
+            p_full[self.active_genes_] = self.spec_state_["p_glob"].detach().cpu().numpy().astype(np.float64)
+            if gene_indices is not None:
+                p_sub = p_full[gene_indices]
+            else:
+                p_sub = p_full
+            mu_out = (L_row[:, None] * p_sub[None, :]).astype(np.float32)
+            if return_sparse_operator:
+                N_d = X_csr.shape[0]
+                return sp.csr_matrix((N_d, N_d), dtype=np.float32), L_row.astype(np.float32)
+            return mu_out
         return denoise_adaptive_manifold_eb(
             X_csr,
             Z_use,
@@ -683,6 +865,24 @@ class Meniscus:
         X_csr, Z_use, b_np, phi_use, gene_indices = self._resolve_denoise_inputs(
             data, layer, batch_key, batch_idx, Z, genes, sample_key=sample_key, sample_idx=sample_idx
         )
+        if Z_use.shape[1] == 0:
+            L_row = np.asarray(X_csr.sum(axis=1), dtype=np.float64).ravel()
+            p_full = np.zeros(self.n_vars_full_, dtype=np.float64)
+            p_full[self.active_genes_] = self.spec_state_["p_glob"].detach().cpu().numpy().astype(np.float64)
+            p_sub = p_full[gene_indices] if gene_indices is not None else p_full
+            if axis == "genes":
+                def _gen_g():
+                    G_d = len(p_sub)
+                    for g0 in range(0, G_d, max(16, int(chunk_rows))):
+                        g1 = min(G_d, g0 + max(16, int(chunk_rows)))
+                        yield g0, g1, (L_row[:, None] * p_sub[None, g0:g1]).astype(np.float32)
+                return _gen_g()
+            def _gen_c():
+                N_d = len(L_row)
+                for r0 in range(0, N_d, max(1, int(chunk_rows))):
+                    r1 = min(N_d, r0 + max(1, int(chunk_rows)))
+                    yield r0, r1, (L_row[r0:r1, None] * p_sub[None, :]).astype(np.float32)
+            return _gen_c()
         return denoise_adaptive_manifold_eb_iter(
             X_csr,
             Z_use,
@@ -710,11 +910,12 @@ class Meniscus:
             return [[k, int(v), isinstance(k, int)] for k, v in m.items()]
 
         meta = {
-            "version": "0.7.0",
+            "version": "0.8.0",
             "seed": int(self.seed),
             "n_vars_full": int(self.n_vars_full_),
             "K_star": int(self.K_star_),
             "K_raw": int(self.K_raw_),
+            "has_latent_structure": bool(self.has_latent_structure_),
             "M_lin": int(self.M_lin_),
             "th_med": float(self.spec_state_["th_med"]),
             "L_ref": float(self.spec_state_["L_ref"]),
@@ -722,6 +923,7 @@ class Meniscus:
             "n_selected_genes": int(self.spec_state_.get("n_selected_genes", 0)),
             "batch_label_map": _enc_map(self.batch_label_map_),
             "sample_label_map": _enc_map(getattr(self, "sample_label_map_", self.batch_label_map_)),
+            "sample_key": getattr(self, "sample_key_", None),
             "has_var_names": self.var_names_ is not None,
         }
         arrays = {
@@ -730,6 +932,7 @@ class Meniscus:
             "S": self.spec_state_["S"].detach().cpu().numpy().astype(np.float32),
             "cm_w": self.spec_state_["cm_w"].detach().cpu().numpy().astype(np.float32),
             "w_g": self.spec_state_["w_g"].detach().cpu().numpy().astype(np.float32),
+            "p_glob": self.spec_state_["p_glob"].detach().cpu().numpy().astype(np.float32),
             "Z_raw": self.spec_state_["Z"].detach().cpu().numpy().astype(np.float32),
             "Z_ref": self.Z_ref_.detach().cpu().numpy().astype(np.float32),
             "active_genes": self.active_genes_.astype(np.bool_),
@@ -766,11 +969,15 @@ class Meniscus:
                     return None
                 return {(int(k) if is_int else str(k)): int(v) for k, v, is_int in raw}
 
+            if "p_glob" not in data:
+                raise ValueError("Incompatible pre-v0.8.0 Meniscus checkpoint (missing p_glob); refit with v0.8.0+.")
+            m.sample_key_ = meta.get("sample_key")
             m.spec_state_ = {
                 "V": torch.as_tensor(data["V"], dtype=torch.float32, device=dev),
                 "S": torch.as_tensor(data["S"], dtype=torch.float32, device=dev),
                 "cm_w": torch.as_tensor(data["cm_w"], dtype=torch.float32, device=dev),
                 "w_g": torch.as_tensor(data["w_g"], dtype=torch.float32, device=dev),
+                "p_glob": torch.as_tensor(data["p_glob"], dtype=torch.float32, device=dev),
                 "Z": torch.as_tensor(data["Z_raw"], dtype=torch.float32, device=dev),
                 "th_med": float(meta["th_med"]),
                 "L_ref": float(meta["L_ref"]),
@@ -790,6 +997,7 @@ class Meniscus:
             m.p_amb_ = torch.as_tensor(data["p_amb"], dtype=torch.float32, device=dev)
             m.K_star_ = int(meta["K_star"])
             m.K_raw_ = int(meta["K_raw"])
+            m.has_latent_structure_ = bool(meta.get("has_latent_structure", m.K_star_ > 0))
             m.M_lin_ = int(meta["M_lin"])
             m.batch_label_map_ = _dec_map(meta.get("batch_label_map"))
             m.sample_label_map_ = _dec_map(meta.get("sample_label_map"))

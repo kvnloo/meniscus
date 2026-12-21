@@ -38,7 +38,7 @@ def _merge_from_counts_matrix(Y_mg_f64: torch.Tensor, state_idx: torch.Tensor, M
         #   E[JSD] = (df / 8) * (1/L1 + 1/L2),  SD[JSD] = (sqrt(2*df) / 8) * (1/L1 + 1/L2)
         harm = (1.0 / max(L1, 1.0) + 1.0 / max(L2, 1.0)) / 8.0
         jsd_null = (df + 3.0 * math.sqrt(2.0 * df)) * harm
-        return d - (jsd_null + 0.025)
+        return d if d < (jsd_null + 0.025) else float("inf")
 
     # Precompute symmetric (n_g, n_g) pairwise excess JSD once -> O(M^2 * G) total!
     ex_mat = np.full((n_g, n_g), np.inf, dtype=np.float64)
@@ -54,7 +54,7 @@ def _merge_from_counts_matrix(Y_mg_f64: torch.Tensor, state_idx: torch.Tensor, M
         flat_idx = int(np.argmin(ex_mat))
         i, j = divmod(flat_idx, n_g)
         best_ex = float(ex_mat[i, j])
-        if best_ex >= 0.0 or not (alive[i] and alive[j]) or i == j:
+        if (not math.isfinite(best_ex)) or not (alive[i] and alive[j]) or i == j:
             break
         if i > j:
             i, j = j, i
@@ -157,8 +157,10 @@ def _solve_sample_ambient_em(
     mean_L_c = (L_bc.double() / N_bc.double().clamp(min=1.0)).float()
     d_hat = (D_cg_f64 / N_bc.double().clamp(min=1.0)[:, None]).clamp(1e-7, 1.0 - 1e-7).float()
 
-    r_dep = (p_amb_b[None, :] / P_raw.clamp(min=1e-10) - 1.0).clamp(min=0.0)
-    pi_sil_raw = ((r_dep / (r_dep + 1.5)) ** 2) * w_gene[None, :]
+    # Dimensionless fractional depletion f_dep = max(0, 1 - P_raw / p_amb) in [0, 1]
+    # eliminates arbitrary ratio half-points while suppressing small fold shifts on bulk genes.
+    f_dep = (1.0 - P_raw / p_amb_b[None, :].clamp(min=1e-10)).clamp(0.0, 1.0)
+    pi_sil_raw = (f_dep * f_dep * f_dep) * w_gene[None, :]
     pi_sil_cl = pi_sil_raw.clamp(1e-6, 1.0 - 1e-6)
     log_prior_odds = torch.log(pi_sil_cl / (1.0 - pi_sil_cl))
 
@@ -189,14 +191,17 @@ def _solve_sample_ambient_em(
             torch.zeros_like(Y_cg),
         )
         ll_gain = ll_det + (q_amb * q_amb) * ll_cnt
-        q_sil = torch.sigmoid((log_prior_odds + bic_pen + 1.5 - ll_gain).clamp(-20.0, 20.0)) * (r_dep / (r_dep + 0.5))
+        q_sil = torch.sigmoid((log_prior_odds + bic_pen - ll_gain).clamp(-20.0, 20.0)) * f_dep
         q_sil = q_sil * present_c[:, None].float()
 
         num_c = (q_sil * Y_cg).sum(dim=1)
         den_c = (N_bc[:, None] * q_sil * p_amb_b[None, :]).sum(dim=1)
         a_mle = num_c / (den_c + 1.0)
         w_sh = den_c / (den_c + 5.0)
-        a_shared = float(((w_lin * N_bc * a_mle).sum() / (w_lin * N_bc).sum().clamp(min=1e-6)).item())
+        # Library-weighted geometric mean matches the hierarchical log-normal prior on ambient depth
+        # and stays robust against outlier small/low-UMI damaged subclusters.
+        w_pool = w_lin * L_bc.clamp(min=0.0)
+        a_shared = float(torch.expm1((w_pool * torch.log1p(a_mle.clamp(min=0.0))).sum() / w_pool.sum().clamp(min=1e-6)).item())
         a_bar_c = torch.minimum((w_sh * a_mle + (1.0 - w_sh) * a_shared).clamp(min=0.0), 0.85 * mean_L_c)
 
         if M_present >= 2:
@@ -205,13 +210,18 @@ def _solve_sample_ambient_em(
                 Y_endo_cg = (Y_cg - N_bc[:, None] * a_bar_c[:, None] * p_amb_b[None, :]).clamp(min=0.0) * (1.0 - q_sil)
                 P_endo = Y_endo_cg / Y_endo_cg.sum(dim=1, keepdim=True).clamp(min=1.0)
                 w_sil_g = q_sil.max(dim=0).values * w_gene
-                E_g = ((N_bc * a_bar_c)[:, None] * q_sil).sum(dim=0).clamp(min=1e-6)
+                E_raw = ((N_bc * a_bar_c)[:, None] * q_sil).sum(dim=0)
+                E_g = E_raw.clamp(min=1e-6)
                 y_w = y_amb_g * w_sil_g
                 E_w = E_g * w_sil_g
-                omega = N_bc / N_bc.sum().clamp(min=1.0)
+                # Dirichlet prior weighted by observed silent-gene count mass toward library-weighted bulk composition prevents
+                # a single high-mitochondrial/damaged cluster from capturing the entire lysis simplex.
+                omega0 = L_bc.clamp(min=0.0) / L_bc.sum().clamp(min=1.0)
+                omega = omega0.clone()
+                ys_tot = float(y_w.sum().item())
                 for _ in range(10):
                     mix = (omega @ P_endo).clamp(min=1e-12)
-                    omega = omega * ((P_endo @ (y_w / mix)) / (P_endo @ E_w).clamp(min=1e-8))
+                    omega = (omega * (P_endo @ (y_w / mix)) + ys_tot * omega0) / ((P_endo @ E_w).clamp(min=1e-8) + ys_tot)
                     omega = omega / omega.sum().clamp(min=1e-12)
                 p_lysis = (omega @ P_endo).clamp(min=1e-10)
                 p_lysis = p_lysis / p_lysis.sum()
@@ -229,13 +239,33 @@ def _solve_sample_ambient_em(
                     phi_sil = max(1.0, dev_l / max(n_eff_g - float(M_present), 1.0))
                     delta_bic = (dev_e - dev_l) / phi_sil - float(max(M_present - 1, 1)) * math.log(max(float(ys.item()), 2.0))
                     w_data = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, 0.5 * delta_bic))))
-                    p_amb_b = (1.0 - w_data) * p_emp_s + w_data * p_lysis
-                    p_amb_b = p_amb_b / p_amb_b.sum().clamp(min=1e-12)
+                    p_prior = (1.0 - w_data) * p_emp_s + w_data * p_lysis
+                    p_prior = p_prior / p_prior.sum().clamp(min=1e-12)
+
+                    # Mass-conserving conjugate Gamma-Poisson EB update anchored to the independent
+                    # empty-droplet/lysis prior (non-circular: corrects gene-level empty-droplet skew
+                    # without feedback amplification on de novo homogeneous libraries).
+                    n_sil_frac = (q_sil * N_bc[:, None]).sum(dim=0) / N_bc.sum().clamp(min=1.0)
+                    g_trust = n_sil_frac / (n_sil_frac + 1.0 / float(M_present))
+                    mu_g = E_raw * p_prior
+                    w_k = w_sil_g * g_trust * (mu_g > 0.5).float()
+                    nz_a = y_amb_g > 1e-8
+                    mu_c = mu_g.clamp(min=1e-8)
+                    dev_g = 2.0 * (
+                        torch.where(nz_a, y_amb_g * torch.log((y_amb_g / mu_c).clamp(min=1e-12)), torch.zeros_like(y_amb_g))
+                        - (y_amb_g - mu_c)
+                    )
+                    kappa = float(((w_k * mu_g).sum() / (w_k * (dev_g - 1.0)).sum().clamp(min=1e-8)).clamp(min=1.0, max=1e6).item())
+                    p_eb = p_prior * ((kappa + y_amb_g) / (kappa + mu_g).clamp(min=1e-8))
+                    m_prior = (g_trust * p_prior).sum().clamp(min=1e-12)
+                    m_eb = (g_trust * p_eb).sum().clamp(min=1e-12)
+                    p_new = (1.0 - g_trust) * p_prior + g_trust * p_eb * (m_prior / m_eb) + 1e-10
+                    p_amb_b = p_new / p_new.sum().clamp(min=1e-12)
                 else:
                     p_amb_b = p_lysis
 
-        r_dep = (p_amb_b[None, :] / P_raw.clamp(min=1e-10) - 1.0).clamp(min=0.0)
-        pi_sil_raw = ((r_dep / (r_dep + 1.5)) ** 2) * w_gene[None, :]
+        f_dep = (1.0 - P_raw / p_amb_b[None, :].clamp(min=1e-10)).clamp(0.0, 1.0)
+        pi_sil_raw = (f_dep * f_dep * f_dep) * w_gene[None, :]
         pi_sil_cl = pi_sil_raw.clamp(1e-6, 1.0 - 1e-6)
         log_prior_odds = torch.log(pi_sil_cl / (1.0 - pi_sil_cl))
 
@@ -288,6 +318,34 @@ def _solve_cell_ambient_map(
     return a_b, s_b
 
 
+def _posterior_clean_fraction(
+    ve: torch.Tensor,
+    mu_e: torch.Tensor,
+    mu_a: torch.Tensor,
+    q_c: torch.Tensor,
+    th_g: torch.Tensor,
+    pen_c: torch.Tensor,
+    mu_soup_max: torch.Tensor | None = None,
+) -> torch.Tensor:
+    """Spike-and-slab endogenous clean fraction with EBIC rare-cell outlier guard.
+
+    Compares each observation ``ve`` against both the cluster-assigned model mean
+    ``(1 - q_c) * mu_e + mu_a`` and, when provided, the 100%-ambient-soup ceiling
+    ``mu_soup_max = L_eff * p_amb`` so genuinely contaminated droplets cannot trip
+    the rare-cell guard while true unclustered rare cells (exceeding soup) remain protected.
+    """
+    frac_cl = (1.0 - q_c) * (mu_e / (mu_e + mu_a).clamp(min=1e-12))
+    mt = ((1.0 - q_c) * mu_e + mu_a).clamp(min=1e-8)
+    if mu_soup_max is not None:
+        mt = torch.maximum(mt, mu_soup_max.clamp(min=1e-8))
+    th = th_g.clamp(min=1.0)
+    ve_p = ve.clamp(min=1e-8)
+    half_d = (ve_p * torch.log(ve_p / mt) - (ve_p + th) * torch.log((ve_p + th) / (mt + th))).clamp(min=0.0)
+    hi = ve > mt
+    p_out = torch.where(hi, torch.sigmoid((half_d - pen_c).clamp(-30.0, 30.0)), torch.zeros_like(ve))
+    frac_out = ((ve - mu_a) / ve_p).clamp(0.0, 1.0)
+    return ((1.0 - p_out) * frac_cl + p_out * frac_out).clamp(0.0, 1.0)
+
 def decontaminate_ambient_spike_slab_streamed(
     mat: RowBlockMatrix,
     phi_cell: torch.Tensor,
@@ -329,7 +387,7 @@ def decontaminate_ambient_spike_slab_streamed(
     else:
         p_emp_all = None
 
-    lin_idx, M_lin = merge_states_by_chi2_jsd(mat, phi_cell, state_idx, singlet_w, M, G_act)
+    lin_idx, M_lin = merge_states_by_chi2_jsd(mat, phi_cell, state_idx, torch.ones_like(singlet_w), M, G_act)
 
     a = torch.zeros(N, dtype=torch.float32, device=device)
     s_vec = L_eff.clone().clamp(min=1.0)
@@ -402,6 +460,7 @@ def decontaminate_ambient_spike_slab_streamed(
         s_vec[st:en] = s_b
 
         # Stream exact Law-of-Total-Expectation posterior thinning shard-by-shard & measure true removed fraction!
+        pen_c = torch.log(N_bc.clamp(min=1.0) * float(max(G_act, 2)))
         L_raw_orig = torch.zeros(n_s, dtype=torch.float64, device=device)
         L_cln_orig = torch.zeros(n_s, dtype=torch.float64, device=device)
         for r0, r1, rl, cl, vl in mat.iter_row_range(st, en):
@@ -414,9 +473,10 @@ def decontaminate_ambient_spike_slab_streamed(
             r_loc = r_g - st
             c_l = cl.long()
             lb_c = lin_idx[r_g]
+            ve = vl / phi_cell[r_g]
             mu_e = s_vec[r_g] * P_slab_cg[lb_c, c_l]
             mu_a = a[r_g] * p_amb_b[c_l]
-            frac = ((1.0 - q_sil[lb_c, c_l]) * (mu_e / (mu_e + mu_a).clamp(min=1e-12))).clamp(0.0, 1.0)
+            frac = _posterior_clean_fraction(ve, mu_e, mu_a, q_sil[lb_c, c_l], torch.ones_like(ve), pen_c[lb_c], mu_soup_max=L_eff[r_g] * p_amb_b[c_l])
             v_clean = vl * frac
             L_raw_orig.scatter_add_(0, r_loc, vl.double())
             L_cln_orig.scatter_add_(0, r_loc, v_clean.double())
@@ -499,7 +559,7 @@ def decontaminate_ambient_spike_slab(
         p_amb = p_bulk_f + 1e-10
         p_amb = p_amb / p_amb.sum(dim=1, keepdim=True)
 
-    lin_idx, M_lin = merge_states_by_chi2_jsd(row, col, val_eff, state_idx, singlet_w, M, G)
+    lin_idx, M_lin = merge_states_by_chi2_jsd(row, col, val_eff, state_idx, torch.ones_like(singlet_w), M, G)
     a = torch.zeros(N, dtype=torch.float32, device=device)
     s = L_eff.clone().clamp(min=1.0)
     x_cell_nz = val_eff.clone()
@@ -556,6 +616,7 @@ def decontaminate_ambient_spike_slab(
         a[idx_b] = a_b
         s[idx_b] = s_b
 
+        pen_c = torch.log(N_bc.clamp(min=1.0) * float(max(G, 2)))
         for s0 in range(0, nnz, chunk):
             e0 = min(nnz, s0 + chunk)
             r_s = row[s0:e0].long()
@@ -565,9 +626,10 @@ def decontaminate_ambient_spike_slab(
             r_b = r_s[mb]
             c_b = col[s0:e0][mb].long()
             lb_c = lin_idx[r_b]
+            ve_b = val_eff[s0:e0][mb]
             mu_e = s[r_b] * P_slab_cg[lb_c, c_b]
             mu_a = a[r_b] * p_amb_b[c_b]
-            frac = ((1.0 - q_sil[lb_c, c_b]) * (mu_e / (mu_e + mu_a).clamp(min=1e-12))).clamp(0.0, 1.0)
-            x_cell_nz[s0:e0][mb] = val_eff[s0:e0][mb] * frac
+            frac = _posterior_clean_fraction(ve_b, mu_e, mu_a, q_sil[lb_c, c_b], torch.ones_like(ve_b), pen_c[lb_c], mu_soup_max=L_eff[r_b] * p_amb_b[c_b])
+            x_cell_nz[s0:e0][mb] = ve_b * frac
 
     return {"x_cell_nz": x_cell_nz, "a": a, "s": s, "p_amb": p_amb, "M_lin": M_lin}

@@ -1,6 +1,6 @@
 {
-  "package_version": "0.7.0",
-  "version": "0.7.0",
+  "package_version": "0.8.0",
+  "version": "0.8.0",
   "v060_verified_runs": {
     "version": "0.6.0",
     "gpu": "NVIDIA H100 80GB HBM3",
@@ -1952,5 +1952,3139 @@
         "K_star": 128
       }
     }
+  },
+  "v080_verified_runs": {
+    "version": "0.8.0",
+    "base_version": "0.7.0",
+    "src_tree_sha": "20003f2c6ecac23457e657d1f72f50aac6864921",
+    "null_classes": {
+      "depth": "present",
+      "shuffle": "present",
+      "seed": "present",
+      "role_swap": "present",
+      "structureless": "present"
+    },
+    "xili_16_per_dataset": {
+      "HMEC-orig-MULTI": {
+        "auroc": 0.7863,
+        "auprc": 0.4936,
+        "f1": 0.3356,
+        "brier": 0.0915,
+        "pi_hat": 0.0781,
+        "ties_at_1": 0
+      },
+      "cline-ch": {
+        "auroc": 0.6211,
+        "auprc": 0.4257,
+        "f1": 0.2829,
+        "brier": 0.1445,
+        "pi_hat": 0.0498,
+        "ties_at_1": 0
+      },
+      "hm-6k": {
+        "auroc": 0.9993,
+        "auprc": 0.9785,
+        "f1": 0.863,
+        "brier": 0.007,
+        "pi_hat": 0.0485,
+        "ties_at_1": 0
+      },
+      "nuc-MULTI": {
+        "auroc": 0.81,
+        "auprc": 0.4831,
+        "f1": 0.4533,
+        "brier": 0.066,
+        "pi_hat": 0.1537,
+        "ties_at_1": 0
+      },
+      "pbmc-1A-dm": {
+        "auroc": 0.8397,
+        "auprc": 0.5423,
+        "f1": 0.6099,
+        "brier": 0.0237,
+        "pi_hat": 0.0661,
+        "ties_at_1": 0
+      },
+      "pbmc-1C-dm": {
+        "auroc": 0.862,
+        "auprc": 0.6087,
+        "f1": 0.648,
+        "brier": 0.033,
+        "pi_hat": 0.0921,
+        "ties_at_1": 0
+      },
+      "pbmc-ch": {
+        "auroc": 0.8639,
+        "auprc": 0.6783,
+        "f1": 0.605,
+        "brier": 0.0826,
+        "pi_hat": 0.136,
+        "ties_at_1": 0
+      },
+      "pdx-MULTI": {
+        "auroc": 0.7369,
+        "auprc": 0.4349,
+        "f1": 0.349,
+        "brier": 0.0907,
+        "pi_hat": 0.1012,
+        "ties_at_1": 0
+      },
+      "HEK-HMEC-MULTI": {
+        "auroc": 0.8139,
+        "auprc": 0.4925,
+        "f1": 0.5422,
+        "brier": 0.0349,
+        "pi_hat": 0.0876,
+        "ties_at_1": 0
+      },
+      "HMEC-rep-MULTI": {
+        "auroc": 0.7422,
+        "auprc": 0.6366,
+        "f1": 0.2967,
+        "brier": 0.2001,
+        "pi_hat": 0.1448,
+        "ties_at_1": 0
+      },
+      "J293t-dm": {
+        "auroc": 0.6076,
+        "auprc": 0.2436,
+        "f1": 0.2222,
+        "brier": 0.0751,
+        "pi_hat": 0.0852,
+        "ties_at_1": 0
+      },
+      "hm-12k": {
+        "auroc": 0.9981,
+        "auprc": 0.9694,
+        "f1": 0.8897,
+        "brier": 0.0134,
+        "pi_hat": 0.0803,
+        "ties_at_1": 0
+      },
+      "mkidney-ch": {
+        "auroc": 0.708,
+        "auprc": 0.6033,
+        "f1": 0.397,
+        "brier": 0.23,
+        "pi_hat": 0.1706,
+        "ties_at_1": 0
+      },
+      "pbmc-1B-dm": {
+        "auroc": 0.8414,
+        "auprc": 0.4697,
+        "f1": 0.535,
+        "brier": 0.0282,
+        "pi_hat": 0.0794,
+        "ties_at_1": 0
+      },
+      "pbmc-2ctrl-dm": {
+        "auroc": 0.9359,
+        "auprc": 0.7002,
+        "f1": 0.69,
+        "brier": 0.0499,
+        "pi_hat": 0.1253,
+        "ties_at_1": 0
+      },
+      "pbmc-2stim-dm": {
+        "auroc": 0.934,
+        "auprc": 0.6883,
+        "f1": 0.6857,
+        "brier": 0.0529,
+        "pi_hat": 0.1233,
+        "ties_at_1": 0
+      }
+    },
+    "atlases7_scib": {
+      "pbmc_scvi": {
+        "dataset": "pbmc_scvi",
+        "scib_version": "0.6.3",
+        "Bio": 0.7765,
+        "Batch": 0.8935,
+        "Total": 0.8233,
+        "submetrics": {
+          "Isolated labels": 0.6619,
+          "KMeans NMI": 0.7764,
+          "KMeans ARI": 0.6951,
+          "Silhouette label": 0.749,
+          "cLISI": 1.0,
+          "BRAS": 0.9622,
+          "iLISI": 0.7908,
+          "KBET": 0.8514,
+          "Graph connectivity": 0.9394,
+          "PCR comparison": 0.9235,
+          "Batch correction": 0.8935,
+          "Bio conservation": 0.7765,
+          "Total": 0.8233
+        },
+        "wall_s": 120.01,
+        "vmhwm_mb": 2229.8
+      },
+      "retina_scvi": {
+        "dataset": "retina_scvi",
+        "scib_version": "0.6.3",
+        "Bio": 0.8443,
+        "Batch": 0.8578,
+        "Total": 0.8497,
+        "submetrics": {
+          "Isolated labels": 0.6756,
+          "KMeans NMI": 0.8601,
+          "KMeans ARI": 0.9236,
+          "Silhouette label": 0.7623,
+          "cLISI": 1.0,
+          "BRAS": 0.8848,
+          "iLISI": 0.8121,
+          "KBET": 0.8103,
+          "Graph connectivity": 0.9889,
+          "PCR comparison": 0.7927,
+          "Batch correction": 0.8578,
+          "Bio conservation": 0.8443,
+          "Total": 0.8497
+        },
+        "wall_s": 170.88,
+        "vmhwm_mb": 4581.4
+      },
+      "human_pancreas": {
+        "dataset": "human_pancreas",
+        "scib_version": "0.6.3",
+        "Bio": 0.8229,
+        "Batch": 0.6678,
+        "Total": 0.7609,
+        "submetrics": {
+          "Isolated labels": 0.6923,
+          "KMeans NMI": 0.8444,
+          "KMeans ARI": 0.896,
+          "Silhouette label": 0.6817,
+          "cLISI": 1.0,
+          "BRAS": 0.7392,
+          "iLISI": 0.1892,
+          "KBET": 0.525,
+          "Graph connectivity": 0.9676,
+          "PCR comparison": 0.9181,
+          "Batch correction": 0.6678,
+          "Bio conservation": 0.8229,
+          "Total": 0.7609
+        },
+        "wall_s": 163.81,
+        "vmhwm_mb": 6147.0
+      },
+      "Immune_ALL_human": {
+        "dataset": "Immune_ALL_human",
+        "scib_version": "0.6.3",
+        "Bio": 0.7529,
+        "Batch": 0.6235,
+        "Total": 0.7012,
+        "submetrics": {
+          "Isolated labels": 0.6549,
+          "KMeans NMI": 0.7888,
+          "KMeans ARI": 0.715,
+          "Silhouette label": 0.6067,
+          "cLISI": 0.9991,
+          "BRAS": 0.7637,
+          "iLISI": 0.2594,
+          "KBET": 0.4129,
+          "Graph connectivity": 0.9688,
+          "PCR comparison": 0.713,
+          "Batch correction": 0.6235,
+          "Bio conservation": 0.7529,
+          "Total": 0.7012
+        },
+        "wall_s": 209.0,
+        "vmhwm_mb": 5574.0
+      },
+      "Lung_atlas_public": {
+        "dataset": "Lung_atlas_public",
+        "scib_version": "0.6.3",
+        "Bio": 0.6945,
+        "Batch": 0.6217,
+        "Total": 0.6654,
+        "submetrics": {
+          "Isolated labels": 0.6428,
+          "KMeans NMI": 0.6964,
+          "KMeans ARI": 0.5349,
+          "Silhouette label": 0.6024,
+          "cLISI": 0.9963,
+          "BRAS": 0.7324,
+          "iLISI": 0.1531,
+          "KBET": 0.5564,
+          "Graph connectivity": 0.9568,
+          "PCR comparison": 0.71,
+          "Batch correction": 0.6217,
+          "Bio conservation": 0.6945,
+          "Total": 0.6654
+        },
+        "wall_s": 191.29,
+        "vmhwm_mb": 4085.2
+      },
+      "heart_atlas_scvi": {
+        "dataset": "heart_atlas_scvi",
+        "scib_version": "0.6.3",
+        "Bio": 0.7908,
+        "Batch": 0.6062,
+        "Total": 0.717,
+        "submetrics": {
+          "Isolated labels": 0.6766,
+          "KMeans NMI": 0.8203,
+          "KMeans ARI": 0.7992,
+          "Silhouette label": 0.6582,
+          "cLISI": 1.0,
+          "BRAS": 0.7307,
+          "iLISI": 0.1804,
+          "KBET": 0.3634,
+          "Graph connectivity": 0.9836,
+          "PCR comparison": 0.7727,
+          "Batch correction": 0.6062,
+          "Bio conservation": 0.7908,
+          "Total": 0.717
+        },
+        "wall_s": 163.49,
+        "vmhwm_mb": 2998.2
+      },
+      "spleen_lymph_scvi": {
+        "dataset": "spleen_lymph_scvi",
+        "scib_version": "0.6.3",
+        "Bio": 0.6648,
+        "Batch": 0.8829,
+        "Total": 0.7521,
+        "submetrics": {
+          "Isolated labels": 0.5748,
+          "KMeans NMI": 0.6725,
+          "KMeans ARI": 0.4964,
+          "Silhouette label": 0.5829,
+          "cLISI": 0.9976,
+          "BRAS": 0.9084,
+          "iLISI": 0.6897,
+          "KBET": 0.849,
+          "Graph connectivity": 0.9771,
+          "PCR comparison": 0.9903,
+          "Batch correction": 0.8829,
+          "Bio conservation": 0.6648,
+          "Total": 0.7521
+        },
+        "wall_s": 171.51,
+        "vmhwm_mb": 3524.9
+      }
+    },
+    "metrics": [
+      {
+        "name": "bb.sc3_nextgem_dbl.auprc",
+        "base": 0.7176,
+        "head": 0.9798,
+        "higher_is_better": true,
+        "readme_row": "Next GEM barnyard doublets sc3v3nextgemhgmm10kdbl",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "bb.sc3_nextgem_dbl.f1",
+        "base": 0.7195,
+        "head": 0.8765,
+        "higher_is_better": true,
+        "readme_row": "Next GEM barnyard doublets sc3v3nextgemhgmm10kdbl",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "bb.hto_pbmc_dbl.auprc",
+        "base": 0.4811,
+        "head": 0.5347,
+        "higher_is_better": true,
+        "readme_row": "4-HTO cell hashing doublets gse152981pbmchtodbl",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "bb.hto_pbmc_dbl.f1",
+        "base": 0.4147,
+        "head": 0.4278,
+        "higher_is_better": true,
+        "readme_row": "4-HTO cell hashing doublets gse152981pbmchtodbl",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "bb.hgmm_1k_v2_dbl.auprc",
+        "base": 0.3,
+        "head": 1.0,
+        "higher_is_better": true,
+        "readme_row": "Barnyard doublets 10xhgmm1kv2dbl",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "bb.hgmm_1k_v2_dbl.f1",
+        "base": 0.2222,
+        "head": 0.4,
+        "higher_is_better": true,
+        "readme_row": "Barnyard doublets 10xhgmm1kv2dbl",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "bb.stoeckius_cbmc.auprc",
+        "base": 0.0643,
+        "head": 0.2172,
+        "higher_is_better": true,
+        "readme_row": "CITE-seq doublets stoeckiuscbmc8k",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "bb.stoeckius_cbmc.f1",
+        "base": 0.1004,
+        "head": 0.1088,
+        "higher_is_better": true,
+        "readme_row": "CITE-seq doublets stoeckiuscbmc8k",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "bb.sc3_nextgem_amb.empty_rem",
+        "base": 82.12,
+        "head": 95.39,
+        "higher_is_better": true,
+        "readme_row": "Open ambient sc3v3nextgemhgmm10k",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "bb.sc3_nextgem_amb.denovo_rem",
+        "base": 82.38,
+        "head": 86.87,
+        "higher_is_better": true,
+        "readme_row": "Open ambient sc3v3nextgemhgmm10k",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "bb.pbmc20k_amb.empty_rem",
+        "base": 61.96,
+        "head": 71.36,
+        "higher_is_better": true,
+        "readme_row": "Open ambient 10x20kpbmchtnextgem",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "bb.pbmc20k_amb.denovo_rem",
+        "base": 63.2,
+        "head": 62.2,
+        "higher_is_better": true,
+        "readme_row": "Open ambient 10x20kpbmchtnextgem",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "bb.pbmc5p_amb.empty_rem",
+        "base": 62.58,
+        "head": 63.11,
+        "higher_is_better": true,
+        "readme_row": "Open ambient 10xpbmc5pv2",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "bb.pbmc5p_amb.denovo_rem",
+        "base": 63.6,
+        "head": 61.21,
+        "higher_is_better": true,
+        "readme_row": "Open ambient 10xpbmc5pv2",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "bb.e18_brain_amb.empty_rem",
+        "base": 67.61,
+        "head": 66.35,
+        "higher_is_better": true,
+        "readme_row": "Open ambient 10xe18mousebrainmultiome",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "bb.e18_brain_amb.denovo_rem",
+        "base": 66.33,
+        "head": 58.87,
+        "higher_is_better": true,
+        "readme_row": "Open ambient 10xe18mousebrainmultiome",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "bb.heart10k_amb.empty_rem",
+        "base": 56.28,
+        "head": 47.47,
+        "higher_is_better": true,
+        "readme_row": "Open ambient 10xheart10kv3",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "bb.heart10k_amb.denovo_rem",
+        "base": 47.71,
+        "head": 52.84,
+        "higher_is_better": true,
+        "readme_row": "Open ambient 10xheart10kv3",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "bb.heart10k_amb.empty_pooled_rem",
+        "base": 76.51,
+        "head": 43.68,
+        "higher_is_better": true
+      },
+      {
+        "name": "bb.heart10k_amb.empty_erythroid_rem",
+        "base": 79.85,
+        "head": 40.24,
+        "higher_is_better": true
+      },
+      {
+        "name": "bb.pbmc5p_mcv.p09_matched2k",
+        "base": 0.41209,
+        "head": 0.41118,
+        "higher_is_better": false,
+        "readme_row": "MCV denoising 10xpbmc5pv2 matched-2k",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "bb.pbmc5p_mcv.p05_matched2k",
+        "base": 0.82218,
+        "head": 0.83036,
+        "higher_is_better": false,
+        "readme_row": "MCV denoising 10xpbmc5pv2 matched-2k",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "bb.neuron_mcv.p09_matched2k",
+        "base": 0.52257,
+        "head": 0.52438,
+        "higher_is_better": false,
+        "readme_row": "MCV denoising 10xneuron10kv3 matched-2k",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "bb.neuron_mcv.p05_matched2k",
+        "base": 0.93179,
+        "head": 0.94647,
+        "higher_is_better": false,
+        "readme_row": "MCV denoising 10xneuron10kv3 matched-2k",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "sealed.dbl_primary.auprc",
+        "base": 0.4457,
+        "head": 0.5265,
+        "higher_is_better": true,
+        "readme_row": "Validated primary doublet (n=1): AUPRC / AUROC / Brier",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "sealed.dbl_primary.auroc",
+        "base": 0.7872,
+        "head": 0.8439,
+        "higher_is_better": true,
+        "readme_row": "Validated primary doublet (n=1): AUPRC / AUROC / Brier",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "sealed.dbl_primary.brier",
+        "base": 0.0627,
+        "head": 0.0536,
+        "higher_is_better": false,
+        "readme_row": "Validated primary doublet (n=1): AUPRC / AUROC / Brier",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "sealed.dbl_primary.f1_auto",
+        "base": 0.5205,
+        "head": 0.5157,
+        "higher_is_better": true,
+        "readme_row": "Validated primary doublet (n=1): F1auto / ties at 1.0 / 4x same-seed",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "sealed.dbl_primary.tied_at_1_pct",
+        "base": 3.9,
+        "head": 0.0,
+        "higher_is_better": false,
+        "readme_row": "Validated primary doublet (n=1): F1auto / ties at 1.0 / 4x same-seed",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "sealed.dbl_primary.same_seed_4x_flip_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "readme_row": "Validated primary doublet (n=1): F1auto / ties at 1.0 / 4x same-seed",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "sealed.dbl_primary.wall_s",
+        "base": 1.53,
+        "head": 3.14,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.dbl_primary.vram_mb",
+        "base": 2263.2,
+        "head": 3591.76,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.amb_empty.unfloored_rem_pct",
+        "base": 48.52,
+        "head": 52.1,
+        "higher_is_better": true,
+        "readme_row": "Ambient empty (n=3): unfloored rem / ret / min100 rem / ret",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "sealed.amb_empty.unfloored_ret_pct",
+        "base": 94.8,
+        "head": 95.03,
+        "higher_is_better": true,
+        "readme_row": "Ambient empty (n=3): unfloored rem / ret / min100 rem / ret",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "sealed.amb_empty.min100_rem_pct",
+        "base": 51.06,
+        "head": 53.92,
+        "higher_is_better": true,
+        "readme_row": "Ambient empty (n=3): unfloored rem / ret / min100 rem / ret",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "sealed.amb_empty.min100_ret_pct",
+        "base": 97.07,
+        "head": 96.78,
+        "higher_is_better": true,
+        "readme_row": "Ambient empty (n=3): unfloored rem / ret / min100 rem / ret",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 3
+      },
+      {
+        "name": "sealed.amb_empty.wall_s",
+        "base": 2.67,
+        "head": 4.98,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.amb_empty.vram_mb",
+        "base": 5022.17,
+        "head": 5363.9,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.amb_denovo.unfloored_rem_pct",
+        "base": 47.94,
+        "head": 42.28,
+        "higher_is_better": true,
+        "readme_row": "Ambient de novo (n=3): unfloored rem / ret / min100 rem / ret",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "sealed.amb_denovo.unfloored_ret_pct",
+        "base": 94.81,
+        "head": 95.87,
+        "higher_is_better": true,
+        "readme_row": "Ambient de novo (n=3): unfloored rem / ret / min100 rem / ret",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "sealed.amb_denovo.min100_rem_pct",
+        "base": 50.28,
+        "head": 45.94,
+        "higher_is_better": true,
+        "readme_row": "Ambient de novo (n=3): unfloored rem / ret / min100 rem / ret",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "sealed.amb_denovo.min100_ret_pct",
+        "base": 97.15,
+        "head": 97.0,
+        "higher_is_better": true,
+        "readme_row": "Ambient de novo (n=3): unfloored rem / ret / min100 rem / ret",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 3
+      },
+      {
+        "name": "sealed.amb_denovo.wall_s",
+        "base": 2.56,
+        "head": 4.78,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.amb_denovo.vram_mb",
+        "base": 5022.65,
+        "head": 5363.9,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.mcv.poisson_deviance",
+        "base": 0.2739,
+        "head": 0.2736,
+        "higher_is_better": false,
+        "readme_row": "MCV denoising (n=3, 15k cap, matched-2k): Poisson dev / cell r",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "sealed.mcv.cell_pearson_r",
+        "base": 0.4573,
+        "head": 0.458,
+        "higher_is_better": true,
+        "readme_row": "MCV denoising (n=3, 15k cap, matched-2k): Poisson dev / cell r",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "sealed.mcv.gene_pearson_r",
+        "base": 0.1449,
+        "head": 0.145,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.mcv.mse_sqrt_cp10k",
+        "base": 5.4376,
+        "head": 5.4398,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.mcv.wall_s",
+        "base": 2.91,
+        "head": 4.46,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.mcv.vram_mb",
+        "base": 3286.67,
+        "head": 3588.58,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.latent.mean_total",
+        "base": 0.5579,
+        "head": 0.5607,
+        "higher_is_better": true,
+        "readme_row": "Latent integration (n=3, scib-metrics 0.6.3): Total / Bio / Batch",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "sealed.latent.mean_bio",
+        "base": 0.5269,
+        "head": 0.5125,
+        "higher_is_better": true,
+        "readme_row": "Latent integration (n=3, scib-metrics 0.6.3): Total / Bio / Batch",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "sealed.latent.mean_batch",
+        "base": 0.6045,
+        "head": 0.6331,
+        "higher_is_better": true,
+        "readme_row": "Latent integration (n=3, scib-metrics 0.6.3): Total / Bio / Batch",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "sealed.latent.wall_s",
+        "base": 6.29,
+        "head": 13.0,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.latent.vram_mb",
+        "base": 9006.63,
+        "head": 10501.84,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.null3_5seed.max_union_flip_vs_seed0",
+        "base": 0.1087,
+        "head": 0.0234,
+        "higher_is_better": false,
+        "null_class": "seed",
+        "seeds": 5
+      },
+      {
+        "name": "sealed.null3_5seed.true_union_flip_pct",
+        "base": 17.34,
+        "head": 4.35,
+        "higher_is_better": false,
+        "null_class": "seed",
+        "readme_row": "Sealed 5-seed stability: true union flips / max damb / min kNN-15",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0,
+        "seeds": 5
+      },
+      {
+        "name": "sealed.null3_5seed.max_abs_delta_ambient",
+        "base": 0.8821,
+        "head": 0.0609,
+        "higher_is_better": false,
+        "null_class": "seed",
+        "readme_row": "Sealed 5-seed stability: true union flips / max damb / min kNN-15",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1,
+        "seeds": 5
+      },
+      {
+        "name": "sealed.null3_5seed.min_knn15_jaccard",
+        "base": 0.7071,
+        "head": 1.0,
+        "higher_is_better": true,
+        "null_class": "seed",
+        "readme_row": "Sealed 5-seed stability: true union flips / max damb / min kNN-15",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 2,
+        "seeds": 5
+      },
+      {
+        "name": "sealed.null3_5seed.mean_abs_delta_ambient",
+        "base": 0.0136,
+        "head": 0.0002,
+        "higher_is_better": false,
+        "null_class": "seed",
+        "seeds": 5
+      },
+      {
+        "name": "sealed.null3_same_seed_denovo.union_flip_rate",
+        "base": 0.0,
+        "head": 0.007,
+        "higher_is_better": false,
+        "null_class": "seed"
+      },
+      {
+        "name": "sealed.null5_17k_n5000.K_star",
+        "base": 10,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "readme_row": "Structureless 17,031-gene 5k / 20k / 60k: Kstar / false dbl",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0,
+        "n": 5000
+      },
+      {
+        "name": "sealed.null5_17k_n5000.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "n": 5000
+      },
+      {
+        "name": "sealed.null5_17k_n20000.K_star",
+        "base": 2,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "readme_row": "Structureless 17,031-gene 5k / 20k / 60k: Kstar / false dbl",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1,
+        "n": 20000
+      },
+      {
+        "name": "sealed.null5_17k_n20000.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "n": 20000
+      },
+      {
+        "name": "sealed.null5_17k_n60000.K_star",
+        "base": 2,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "readme_row": "Structureless 17,031-gene 5k / 20k / 60k: Kstar / false dbl",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 2,
+        "n": 60000
+      },
+      {
+        "name": "sealed.null5_17k_n60000.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "n": 60000
+      },
+      {
+        "name": "open_scib.parse_10x_organoid.bio",
+        "base": 0.5573,
+        "head": 0.5914,
+        "higher_is_better": true,
+        "readme_row": "parse10xorganoid",
+        "readme_col": "v0.8.0 Bio"
+      },
+      {
+        "name": "open_scib.parse_10x_organoid.batch",
+        "base": 0.8203,
+        "head": 0.7789,
+        "higher_is_better": true,
+        "readme_row": "parse10xorganoid",
+        "readme_col": "v0.8.0 Batch"
+      },
+      {
+        "name": "open_scib.parse_10x_organoid.total",
+        "base": 0.6625,
+        "head": 0.6664,
+        "higher_is_better": true,
+        "readme_row": "parse10xorganoid",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "open_scib.wilk_seqwell_covid.bio",
+        "base": 0.6432,
+        "head": 0.6534,
+        "higher_is_better": true,
+        "readme_row": "wilkseqwellcovid",
+        "readme_col": "v0.8.0 Bio"
+      },
+      {
+        "name": "open_scib.wilk_seqwell_covid.batch",
+        "base": 0.6529,
+        "head": 0.6412,
+        "higher_is_better": true,
+        "readme_row": "wilkseqwellcovid",
+        "readme_col": "v0.8.0 Batch"
+      },
+      {
+        "name": "open_scib.wilk_seqwell_covid.total",
+        "base": 0.6471,
+        "head": 0.6485,
+        "higher_is_better": true,
+        "readme_row": "wilkseqwellcovid",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "open_scib.kang_ifnb_clean.bio",
+        "base": 0.7698,
+        "head": 0.782,
+        "higher_is_better": true,
+        "readme_row": "kangifnbclean",
+        "readme_col": "v0.8.0 Bio"
+      },
+      {
+        "name": "open_scib.kang_ifnb_clean.batch",
+        "base": 0.8519,
+        "head": 0.8549,
+        "higher_is_better": true,
+        "readme_row": "kangifnbclean",
+        "readme_col": "v0.8.0 Batch"
+      },
+      {
+        "name": "open_scib.kang_ifnb_clean.total",
+        "base": 0.8026,
+        "head": 0.8111,
+        "higher_is_better": true,
+        "readme_row": "kangifnbclean",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "open_scib.op_dkd_kidney.bio",
+        "base": 0.7384,
+        "head": 0.7463,
+        "higher_is_better": true,
+        "readme_row": "opdkdkidney",
+        "readme_col": "v0.8.0 Bio"
+      },
+      {
+        "name": "open_scib.op_dkd_kidney.batch",
+        "base": 0.6883,
+        "head": 0.6551,
+        "higher_is_better": true,
+        "readme_row": "opdkdkidney",
+        "readme_col": "v0.8.0 Batch"
+      },
+      {
+        "name": "open_scib.op_dkd_kidney.total",
+        "base": 0.7184,
+        "head": 0.7098,
+        "higher_is_better": true,
+        "readme_row": "opdkdkidney",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "open_scib.kidney_multiome_obstruction.bio",
+        "base": 0.803,
+        "head": 0.8011,
+        "higher_is_better": true,
+        "readme_row": "kidneymultiomeobstruction",
+        "readme_col": "v0.8.0 Bio"
+      },
+      {
+        "name": "open_scib.kidney_multiome_obstruction.batch",
+        "base": 0.6258,
+        "head": 0.5861,
+        "higher_is_better": true,
+        "readme_row": "kidneymultiomeobstruction",
+        "readme_col": "v0.8.0 Batch"
+      },
+      {
+        "name": "open_scib.kidney_multiome_obstruction.total",
+        "base": 0.7321,
+        "head": 0.7151,
+        "higher_is_better": true,
+        "readme_row": "kidneymultiomeobstruction",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "open_scib.tms_aging_pancreas_10x.bio",
+        "base": 0.8287,
+        "head": 0.794,
+        "higher_is_better": true,
+        "readme_row": "tmsagingpancreas10x",
+        "readme_col": "v0.8.0 Bio"
+      },
+      {
+        "name": "open_scib.tms_aging_pancreas_10x.batch",
+        "base": 0.7214,
+        "head": 0.6996,
+        "higher_is_better": true,
+        "readme_row": "tmsagingpancreas10x",
+        "readme_col": "v0.8.0 Batch"
+      },
+      {
+        "name": "open_scib.tms_aging_pancreas_10x.total",
+        "base": 0.7858,
+        "head": 0.7562,
+        "higher_is_better": true,
+        "readme_row": "tmsagingpancreas10x",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "open_scib.tms_aging_muscle_ss2.bio",
+        "base": 0.7949,
+        "head": 0.8201,
+        "higher_is_better": true,
+        "readme_row": "tmsagingmuscless2",
+        "readme_col": "v0.8.0 Bio"
+      },
+      {
+        "name": "open_scib.tms_aging_muscle_ss2.batch",
+        "base": 0.692,
+        "head": 0.6745,
+        "higher_is_better": true,
+        "readme_row": "tmsagingmuscless2",
+        "readme_col": "v0.8.0 Batch"
+      },
+      {
+        "name": "open_scib.tms_aging_muscle_ss2.total",
+        "base": 0.7537,
+        "head": 0.7618,
+        "higher_is_better": true,
+        "readme_row": "tmsagingmuscless2",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "open_scib.scib_human_lung.bio",
+        "base": 0.6683,
+        "head": 0.6937,
+        "higher_is_better": true,
+        "readme_row": "scibhumanlung",
+        "readme_col": "v0.8.0 Bio"
+      },
+      {
+        "name": "open_scib.scib_human_lung.batch",
+        "base": 0.5645,
+        "head": 0.573,
+        "higher_is_better": true,
+        "readme_row": "scibhumanlung",
+        "readme_col": "v0.8.0 Batch"
+      },
+      {
+        "name": "open_scib.scib_human_lung.total",
+        "base": 0.6267,
+        "head": 0.6454,
+        "higher_is_better": true,
+        "readme_row": "scibhumanlung",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "open_scib.scib_immune_hum_mou.bio",
+        "base": 0.5737,
+        "head": 0.6278,
+        "higher_is_better": true,
+        "readme_row": "scibimmunehummou",
+        "readme_col": "v0.8.0 Bio"
+      },
+      {
+        "name": "open_scib.scib_immune_hum_mou.batch",
+        "base": 0.393,
+        "head": 0.4916,
+        "higher_is_better": true,
+        "readme_row": "scibimmunehummou",
+        "readme_col": "v0.8.0 Batch"
+      },
+      {
+        "name": "open_scib.scib_immune_hum_mou.total",
+        "base": 0.5014,
+        "head": 0.5733,
+        "higher_is_better": true,
+        "readme_row": "scibimmunehummou",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "open_scib.clean7.mean_total",
+        "base": 0.7289,
+        "head": 0.7241,
+        "higher_is_better": true,
+        "readme_row": "Clean-Integer Mean (7)",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "open_scib.ext5_clean_int.mean_total",
+        "base": 0.7585,
+        "head": 0.7508,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.all9.mean_total",
+        "base": 0.6923,
+        "head": 0.6986,
+        "higher_is_better": true,
+        "readme_row": "All-9 Open Mean",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "scib.pbmc_scvi.bio",
+        "higher_is_better": true,
+        "head": 0.7765,
+        "base_runs": [
+          0.7746,
+          0.7746,
+          0.7746
+        ],
+        "readme_row": "pbmcscvi",
+        "readme_col": "v0.8.0 Bio"
+      },
+      {
+        "name": "scib.pbmc_scvi.batch",
+        "higher_is_better": true,
+        "head": 0.8935,
+        "base_runs": [
+          0.9047,
+          0.9047,
+          0.9049
+        ],
+        "readme_row": "pbmcscvi",
+        "readme_col": "v0.8.0 Batch"
+      },
+      {
+        "name": "scib.pbmc_scvi.total",
+        "higher_is_better": true,
+        "head": 0.8233,
+        "base_runs": [
+          0.8267,
+          0.8266,
+          0.8267
+        ],
+        "readme_row": "pbmcscvi",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "scib.pbmc_scvi.fit_time_s",
+        "higher_is_better": false,
+        "head": 3.88,
+        "base_runs": [
+          2.16,
+          1.26,
+          1.25
+        ]
+      },
+      {
+        "name": "scib.retina_scvi.bio",
+        "higher_is_better": true,
+        "head": 0.8443,
+        "base_runs": [
+          0.8394,
+          0.8394,
+          0.8394
+        ],
+        "readme_row": "retinascvi",
+        "readme_col": "v0.8.0 Bio"
+      },
+      {
+        "name": "scib.retina_scvi.batch",
+        "higher_is_better": true,
+        "head": 0.8578,
+        "base_runs": [
+          0.8531,
+          0.8531,
+          0.8532
+        ],
+        "readme_row": "retinascvi",
+        "readme_col": "v0.8.0 Batch"
+      },
+      {
+        "name": "scib.retina_scvi.total",
+        "higher_is_better": true,
+        "head": 0.8497,
+        "base_runs": [
+          0.8449,
+          0.8449,
+          0.8449
+        ],
+        "readme_row": "retinascvi",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "scib.retina_scvi.fit_time_s",
+        "higher_is_better": false,
+        "head": 6.03,
+        "base_runs": [
+          2.6,
+          2.4,
+          2.45
+        ]
+      },
+      {
+        "name": "scib.heart_atlas_scvi.bio",
+        "higher_is_better": true,
+        "head": 0.7908,
+        "base_runs": [
+          0.8292,
+          0.8292,
+          0.8291
+        ],
+        "readme_row": "heartatlasscvi",
+        "readme_col": "v0.8.0 Bio"
+      },
+      {
+        "name": "scib.heart_atlas_scvi.batch",
+        "higher_is_better": true,
+        "head": 0.6062,
+        "base_runs": [
+          0.6472,
+          0.6473,
+          0.6472
+        ],
+        "readme_row": "heartatlasscvi",
+        "readme_col": "v0.8.0 Batch"
+      },
+      {
+        "name": "scib.heart_atlas_scvi.total",
+        "higher_is_better": true,
+        "head": 0.717,
+        "base_runs": [
+          0.7564,
+          0.7564,
+          0.7564
+        ],
+        "readme_row": "heartatlasscvi",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "scib.heart_atlas_scvi.fit_time_s",
+        "higher_is_better": false,
+        "head": 16.53,
+        "base_runs": [
+          3.74,
+          3.56,
+          3.65
+        ]
+      },
+      {
+        "name": "scib.spleen_lymph_scvi.bio",
+        "higher_is_better": true,
+        "head": 0.6648,
+        "base_runs": [
+          0.6607,
+          0.6607,
+          0.6607
+        ],
+        "readme_row": "spleenlymphscvi",
+        "readme_col": "v0.8.0 Bio"
+      },
+      {
+        "name": "scib.spleen_lymph_scvi.batch",
+        "higher_is_better": true,
+        "head": 0.8829,
+        "base_runs": [
+          0.8765,
+          0.8767,
+          0.8768
+        ],
+        "readme_row": "spleenlymphscvi",
+        "readme_col": "v0.8.0 Batch"
+      },
+      {
+        "name": "scib.spleen_lymph_scvi.total",
+        "higher_is_better": true,
+        "head": 0.7521,
+        "base_runs": [
+          0.747,
+          0.7471,
+          0.7471
+        ],
+        "readme_row": "spleenlymphscvi",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "scib.spleen_lymph_scvi.fit_time_s",
+        "higher_is_better": false,
+        "head": 15.97,
+        "base_runs": [
+          4.51,
+          4.52,
+          4.57
+        ]
+      },
+      {
+        "name": "scib.human_pancreas.bio",
+        "higher_is_better": true,
+        "head": 0.8229,
+        "base_runs": [
+          0.7937,
+          0.7937,
+          0.7937
+        ],
+        "readme_row": "humanpancreas",
+        "readme_col": "v0.8.0 Bio"
+      },
+      {
+        "name": "scib.human_pancreas.batch",
+        "higher_is_better": true,
+        "head": 0.6678,
+        "base_runs": [
+          0.6861,
+          0.7006,
+          0.7006
+        ],
+        "readme_row": "humanpancreas",
+        "readme_col": "v0.8.0 Batch"
+      },
+      {
+        "name": "scib.human_pancreas.total",
+        "higher_is_better": true,
+        "head": 0.7609,
+        "base_runs": [
+          0.7507,
+          0.7565,
+          0.7565
+        ],
+        "readme_row": "humanpancreas",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "scib.human_pancreas.fit_time_s",
+        "higher_is_better": false,
+        "head": 22.17,
+        "base_runs": [
+          5.37,
+          5.33,
+          5.24
+        ]
+      },
+      {
+        "name": "scib.Immune_ALL_human.bio",
+        "higher_is_better": true,
+        "head": 0.7529,
+        "base_runs": [
+          0.7176,
+          0.7176,
+          0.7176
+        ],
+        "readme_row": "ImmuneALLhuman",
+        "readme_col": "v0.8.0 Bio"
+      },
+      {
+        "name": "scib.Immune_ALL_human.batch",
+        "higher_is_better": true,
+        "head": 0.6235,
+        "base_runs": [
+          0.6522,
+          0.6521,
+          0.6519
+        ],
+        "readme_row": "ImmuneALLhuman",
+        "readme_col": "v0.8.0 Batch"
+      },
+      {
+        "name": "scib.Immune_ALL_human.total",
+        "higher_is_better": true,
+        "head": 0.7012,
+        "base_runs": [
+          0.6914,
+          0.6914,
+          0.6913
+        ],
+        "readme_row": "ImmuneALLhuman",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "scib.Immune_ALL_human.fit_time_s",
+        "higher_is_better": false,
+        "head": 16.49,
+        "base_runs": [
+          5.22,
+          5.32,
+          5.36
+        ]
+      },
+      {
+        "name": "scib.Lung_atlas_public.bio",
+        "higher_is_better": true,
+        "head": 0.6945,
+        "base_runs": [
+          0.6715,
+          0.6714,
+          0.6716
+        ],
+        "readme_row": "Lungatlaspublic",
+        "readme_col": "v0.8.0 Bio"
+      },
+      {
+        "name": "scib.Lung_atlas_public.batch",
+        "higher_is_better": true,
+        "head": 0.6217,
+        "base_runs": [
+          0.6106,
+          0.6109,
+          0.6126
+        ],
+        "readme_row": "Lungatlaspublic",
+        "readme_col": "v0.8.0 Batch"
+      },
+      {
+        "name": "scib.Lung_atlas_public.total",
+        "higher_is_better": true,
+        "head": 0.6654,
+        "base_runs": [
+          0.6472,
+          0.6472,
+          0.648
+        ],
+        "readme_row": "Lungatlaspublic",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "scib.Lung_atlas_public.fit_time_s",
+        "higher_is_better": false,
+        "head": 21.06,
+        "base_runs": [
+          6.33,
+          6.48,
+          6.31
+        ]
+      },
+      {
+        "name": "scib.clean4_orig.mean_total",
+        "base": 0.7938,
+        "head": 0.7855,
+        "higher_is_better": true,
+        "readme_row": "Clean-Integer Mean (4)",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "scib.all7_orig.mean_total",
+        "higher_is_better": true,
+        "head": 0.7528,
+        "base_runs": [
+          0.752,
+          0.7529,
+          0.753
+        ],
+        "readme_row": "All-7 Original Mean",
+        "readme_col": "v0.8.0 Total"
+      },
+      {
+        "name": "doublets.HMEC-orig-MULTI.auroc",
+        "higher_is_better": true,
+        "head": 0.7863,
+        "base_runs": [
+          0.7964,
+          0.7964,
+          0.7963
+        ],
+        "readme_row": "HMEC-orig-MULTI",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.HMEC-orig-MULTI.auprc",
+        "higher_is_better": true,
+        "head": 0.4936,
+        "base_runs": [
+          0.5085,
+          0.508,
+          0.5081
+        ],
+        "readme_row": "HMEC-orig-MULTI",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.HMEC-orig-MULTI.f1",
+        "higher_is_better": true,
+        "head": 0.3356,
+        "base_runs": [
+          0.492,
+          0.4919,
+          0.4936
+        ],
+        "readme_row": "HMEC-orig-MULTI",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.HMEC-orig-MULTI.brier",
+        "higher_is_better": false,
+        "head": 0.0915,
+        "base_runs": [
+          0.0929,
+          0.0931,
+          0.0929
+        ],
+        "readme_row": "HMEC-orig-MULTI",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "doublets.cline-ch.auroc",
+        "higher_is_better": true,
+        "head": 0.6211,
+        "base_runs": [
+          0.6183,
+          0.6177,
+          0.6173
+        ],
+        "readme_row": "cline-ch",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.cline-ch.auprc",
+        "higher_is_better": true,
+        "head": 0.4257,
+        "base_runs": [
+          0.4152,
+          0.4148,
+          0.4146
+        ],
+        "readme_row": "cline-ch",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.cline-ch.f1",
+        "higher_is_better": true,
+        "head": 0.2829,
+        "base_runs": [
+          0.3113,
+          0.3123,
+          0.3123
+        ],
+        "readme_row": "cline-ch",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.cline-ch.brier",
+        "higher_is_better": false,
+        "head": 0.1445,
+        "base_runs": [
+          0.1449,
+          0.145,
+          0.145
+        ],
+        "readme_row": "cline-ch",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "doublets.hm-6k.auroc",
+        "higher_is_better": true,
+        "head": 0.9993,
+        "base_runs": [
+          0.9928,
+          0.9929,
+          0.9926
+        ],
+        "readme_row": "hm-6k",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.hm-6k.auprc",
+        "higher_is_better": true,
+        "head": 0.9785,
+        "base_runs": [
+          0.7677,
+          0.7691,
+          0.7586
+        ],
+        "readme_row": "hm-6k",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.hm-6k.f1",
+        "higher_is_better": true,
+        "head": 0.863,
+        "base_runs": [
+          0.6869,
+          0.6885,
+          0.6837
+        ],
+        "readme_row": "hm-6k",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.hm-6k.brier",
+        "higher_is_better": false,
+        "head": 0.007,
+        "base_runs": [
+          0.0163,
+          0.0163,
+          0.0167
+        ],
+        "readme_row": "hm-6k",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "doublets.nuc-MULTI.auroc",
+        "higher_is_better": true,
+        "head": 0.81,
+        "base_runs": [
+          0.8015,
+          0.8004,
+          0.801
+        ],
+        "readme_row": "nuc-MULTI",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.nuc-MULTI.auprc",
+        "higher_is_better": true,
+        "head": 0.4831,
+        "base_runs": [
+          0.4635,
+          0.4585,
+          0.4627
+        ],
+        "readme_row": "nuc-MULTI",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.nuc-MULTI.f1",
+        "higher_is_better": true,
+        "head": 0.4533,
+        "base_runs": [
+          0.423,
+          0.4151,
+          0.4243
+        ],
+        "readme_row": "nuc-MULTI",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.nuc-MULTI.brier",
+        "higher_is_better": false,
+        "head": 0.066,
+        "base_runs": [
+          0.0625,
+          0.0628,
+          0.0624
+        ],
+        "readme_row": "nuc-MULTI",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "doublets.pbmc-1A-dm.auroc",
+        "higher_is_better": true,
+        "head": 0.8397,
+        "base_runs": [
+          0.8555,
+          0.8555,
+          0.8555
+        ],
+        "readme_row": "pbmc-1A-dm",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.pbmc-1A-dm.auprc",
+        "higher_is_better": true,
+        "head": 0.5423,
+        "base_runs": [
+          0.4079,
+          0.4079,
+          0.4079
+        ],
+        "readme_row": "pbmc-1A-dm",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.pbmc-1A-dm.f1",
+        "higher_is_better": true,
+        "head": 0.6099,
+        "base_runs": [
+          0.5228,
+          0.5228,
+          0.5228
+        ],
+        "readme_row": "pbmc-1A-dm",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.pbmc-1A-dm.brier",
+        "higher_is_better": false,
+        "head": 0.0237,
+        "base_runs": [
+          0.0329,
+          0.033,
+          0.033
+        ],
+        "readme_row": "pbmc-1A-dm",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "doublets.pbmc-1C-dm.auroc",
+        "higher_is_better": true,
+        "head": 0.862,
+        "base_runs": [
+          0.8445,
+          0.8444,
+          0.8444
+        ],
+        "readme_row": "pbmc-1C-dm",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.pbmc-1C-dm.auprc",
+        "higher_is_better": true,
+        "head": 0.6087,
+        "base_runs": [
+          0.5045,
+          0.503,
+          0.5028
+        ],
+        "readme_row": "pbmc-1C-dm",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.pbmc-1C-dm.f1",
+        "higher_is_better": true,
+        "head": 0.648,
+        "base_runs": [
+          0.5364,
+          0.5383,
+          0.5319
+        ],
+        "readme_row": "pbmc-1C-dm",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.pbmc-1C-dm.brier",
+        "higher_is_better": false,
+        "head": 0.033,
+        "base_runs": [
+          0.0432,
+          0.0431,
+          0.0433
+        ],
+        "readme_row": "pbmc-1C-dm",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "doublets.pbmc-ch.auroc",
+        "higher_is_better": true,
+        "head": 0.8639,
+        "base_runs": [
+          0.8435,
+          0.8437,
+          0.8426
+        ],
+        "readme_row": "pbmc-ch",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.pbmc-ch.auprc",
+        "higher_is_better": true,
+        "head": 0.6783,
+        "base_runs": [
+          0.6271,
+          0.6276,
+          0.6272
+        ],
+        "readme_row": "pbmc-ch",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.pbmc-ch.f1",
+        "higher_is_better": true,
+        "head": 0.605,
+        "base_runs": [
+          0.5207,
+          0.5296,
+          0.5154
+        ],
+        "readme_row": "pbmc-ch",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.pbmc-ch.brier",
+        "higher_is_better": false,
+        "head": 0.0826,
+        "base_runs": [
+          0.0941,
+          0.0939,
+          0.0941
+        ],
+        "readme_row": "pbmc-ch",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "doublets.pdx-MULTI.auroc",
+        "higher_is_better": true,
+        "head": 0.7369,
+        "base_runs": [
+          0.7337,
+          0.7334,
+          0.734
+        ],
+        "readme_row": "pdx-MULTI",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.pdx-MULTI.auprc",
+        "higher_is_better": true,
+        "head": 0.4349,
+        "base_runs": [
+          0.4167,
+          0.4168,
+          0.4169
+        ],
+        "readme_row": "pdx-MULTI",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.pdx-MULTI.f1",
+        "higher_is_better": true,
+        "head": 0.349,
+        "base_runs": [
+          0.4491,
+          0.4547,
+          0.4496
+        ],
+        "readme_row": "pdx-MULTI",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.pdx-MULTI.brier",
+        "higher_is_better": false,
+        "head": 0.0907,
+        "base_runs": [
+          0.1017,
+          0.102,
+          0.1019
+        ],
+        "readme_row": "pdx-MULTI",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "doublets.HEK-HMEC-MULTI.auroc",
+        "higher_is_better": true,
+        "head": 0.8139,
+        "base_runs": [
+          0.8281,
+          0.8282,
+          0.8282
+        ],
+        "readme_row": "HEK-HMEC-MULTI",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.HEK-HMEC-MULTI.auprc",
+        "higher_is_better": true,
+        "head": 0.4925,
+        "base_runs": [
+          0.5159,
+          0.5172,
+          0.5173
+        ],
+        "readme_row": "HEK-HMEC-MULTI",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.HEK-HMEC-MULTI.f1",
+        "higher_is_better": true,
+        "head": 0.5422,
+        "base_runs": [
+          0.5356,
+          0.5401,
+          0.5401
+        ],
+        "readme_row": "HEK-HMEC-MULTI",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.HEK-HMEC-MULTI.brier",
+        "higher_is_better": false,
+        "head": 0.0349,
+        "base_runs": [
+          0.0379,
+          0.0378,
+          0.0378
+        ],
+        "readme_row": "HEK-HMEC-MULTI",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "doublets.HMEC-rep-MULTI.auroc",
+        "higher_is_better": true,
+        "head": 0.7422,
+        "base_runs": [
+          0.7259,
+          0.7258,
+          0.7259
+        ],
+        "readme_row": "HMEC-rep-MULTI",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.HMEC-rep-MULTI.auprc",
+        "higher_is_better": true,
+        "head": 0.6366,
+        "base_runs": [
+          0.5959,
+          0.5956,
+          0.5962
+        ],
+        "readme_row": "HMEC-rep-MULTI",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.HMEC-rep-MULTI.f1",
+        "higher_is_better": true,
+        "head": 0.2967,
+        "base_runs": [
+          0.0742,
+          0.0675,
+          0.0963
+        ],
+        "readme_row": "HMEC-rep-MULTI",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.HMEC-rep-MULTI.brier",
+        "higher_is_better": false,
+        "head": 0.2001,
+        "base_runs": [
+          0.2513,
+          0.2545,
+          0.2438
+        ],
+        "readme_row": "HMEC-rep-MULTI",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "doublets.J293t-dm.auroc",
+        "higher_is_better": true,
+        "head": 0.6076,
+        "base_runs": [
+          0.5305,
+          0.5305,
+          0.5303
+        ],
+        "readme_row": "J293t-dm",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.J293t-dm.auprc",
+        "higher_is_better": true,
+        "head": 0.2436,
+        "base_runs": [
+          0.2278,
+          0.2278,
+          0.2278
+        ],
+        "readme_row": "J293t-dm",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.J293t-dm.f1",
+        "higher_is_better": true,
+        "head": 0.2222,
+        "base_runs": [
+          0.2353,
+          0.2353,
+          0.2353
+        ],
+        "readme_row": "J293t-dm",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.J293t-dm.brier",
+        "higher_is_better": false,
+        "head": 0.0751,
+        "base_runs": [
+          0.0769,
+          0.0769,
+          0.0771
+        ],
+        "readme_row": "J293t-dm",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "doublets.hm-12k.auroc",
+        "higher_is_better": true,
+        "head": 0.9981,
+        "base_runs": [
+          0.9974,
+          0.9973,
+          0.9973
+        ],
+        "readme_row": "hm-12k",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.hm-12k.auprc",
+        "higher_is_better": true,
+        "head": 0.9694,
+        "base_runs": [
+          0.9615,
+          0.9601,
+          0.9609
+        ],
+        "readme_row": "hm-12k",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.hm-12k.f1",
+        "higher_is_better": true,
+        "head": 0.8897,
+        "base_runs": [
+          0.8578,
+          0.8577,
+          0.8548
+        ],
+        "readme_row": "hm-12k",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.hm-12k.brier",
+        "higher_is_better": false,
+        "head": 0.0134,
+        "base_runs": [
+          0.0166,
+          0.0167,
+          0.0168
+        ],
+        "readme_row": "hm-12k",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "doublets.mkidney-ch.auroc",
+        "higher_is_better": true,
+        "head": 0.708,
+        "base_runs": [
+          0.7269,
+          0.7269,
+          0.7269
+        ],
+        "readme_row": "mkidney-ch",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.mkidney-ch.auprc",
+        "higher_is_better": true,
+        "head": 0.6033,
+        "base_runs": [
+          0.616,
+          0.6159,
+          0.616
+        ],
+        "readme_row": "mkidney-ch",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.mkidney-ch.f1",
+        "higher_is_better": true,
+        "head": 0.397,
+        "base_runs": [
+          0.446,
+          0.4477,
+          0.4463
+        ],
+        "readme_row": "mkidney-ch",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.mkidney-ch.brier",
+        "higher_is_better": false,
+        "head": 0.23,
+        "base_runs": [
+          0.248,
+          0.2478,
+          0.2481
+        ],
+        "readme_row": "mkidney-ch",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "doublets.pbmc-1B-dm.auroc",
+        "higher_is_better": true,
+        "head": 0.8414,
+        "base_runs": [
+          0.8039,
+          0.8034,
+          0.8038
+        ],
+        "readme_row": "pbmc-1B-dm",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.pbmc-1B-dm.auprc",
+        "higher_is_better": true,
+        "head": 0.4697,
+        "base_runs": [
+          0.3409,
+          0.3406,
+          0.3402
+        ],
+        "readme_row": "pbmc-1B-dm",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.pbmc-1B-dm.f1",
+        "higher_is_better": true,
+        "head": 0.535,
+        "base_runs": [
+          0.4318,
+          0.4302,
+          0.427
+        ],
+        "readme_row": "pbmc-1B-dm",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.pbmc-1B-dm.brier",
+        "higher_is_better": false,
+        "head": 0.0282,
+        "base_runs": [
+          0.0377,
+          0.0377,
+          0.038
+        ],
+        "readme_row": "pbmc-1B-dm",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "doublets.pbmc-2ctrl-dm.auroc",
+        "higher_is_better": true,
+        "head": 0.9359,
+        "base_runs": [
+          0.927,
+          0.9266,
+          0.9276
+        ],
+        "readme_row": "pbmc-2ctrl-dm",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.pbmc-2ctrl-dm.auprc",
+        "higher_is_better": true,
+        "head": 0.7002,
+        "base_runs": [
+          0.6676,
+          0.6668,
+          0.6689
+        ],
+        "readme_row": "pbmc-2ctrl-dm",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.pbmc-2ctrl-dm.f1",
+        "higher_is_better": true,
+        "head": 0.69,
+        "base_runs": [
+          0.6787,
+          0.6765,
+          0.6781
+        ],
+        "readme_row": "pbmc-2ctrl-dm",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.pbmc-2ctrl-dm.brier",
+        "higher_is_better": false,
+        "head": 0.0499,
+        "base_runs": [
+          0.0607,
+          0.0612,
+          0.0606
+        ],
+        "readme_row": "pbmc-2ctrl-dm",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "doublets.pbmc-2stim-dm.auroc",
+        "higher_is_better": true,
+        "head": 0.934,
+        "base_runs": [
+          0.9243,
+          0.9241,
+          0.9242
+        ],
+        "readme_row": "pbmc-2stim-dm",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.pbmc-2stim-dm.auprc",
+        "higher_is_better": true,
+        "head": 0.6883,
+        "base_runs": [
+          0.6492,
+          0.6468,
+          0.6491
+        ],
+        "readme_row": "pbmc-2stim-dm",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.pbmc-2stim-dm.f1",
+        "higher_is_better": true,
+        "head": 0.6857,
+        "base_runs": [
+          0.6689,
+          0.6691,
+          0.665
+        ],
+        "readme_row": "pbmc-2stim-dm",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.pbmc-2stim-dm.brier",
+        "higher_is_better": false,
+        "head": 0.0529,
+        "base_runs": [
+          0.0635,
+          0.0635,
+          0.0634
+        ],
+        "readme_row": "pbmc-2stim-dm",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "doublets.all16_mean.auroc",
+        "higher_is_better": true,
+        "head": 0.8188,
+        "base_runs": [
+          0.8094,
+          0.8092,
+          0.8092
+        ],
+        "readme_row": "All-16 Mean",
+        "readme_col": "v0.8.0 AUROC"
+      },
+      {
+        "name": "doublets.all16_mean.auprc",
+        "higher_is_better": true,
+        "head": 0.5905,
+        "base_runs": [
+          0.5429,
+          0.5423,
+          0.5422
+        ],
+        "readme_row": "All-16 Mean",
+        "readme_col": "v0.8.0 AUPRC"
+      },
+      {
+        "name": "doublets.all16_mean.f1",
+        "higher_is_better": true,
+        "head": 0.5253,
+        "base_runs": [
+          0.4919,
+          0.4923,
+          0.4923
+        ],
+        "readme_row": "All-16 Mean",
+        "readme_col": "v0.8.0 F1"
+      },
+      {
+        "name": "doublets.all16_mean.brier",
+        "higher_is_better": false,
+        "head": 0.0765,
+        "base_runs": [
+          0.0863,
+          0.0866,
+          0.0859
+        ],
+        "readme_row": "All-16 Mean",
+        "readme_col": "v0.8.0 Brier"
+      },
+      {
+        "name": "ambient.heart_1k.empty_rem",
+        "higher_is_better": true,
+        "head": 93.44,
+        "base_runs": [
+          61.9,
+          62.03,
+          61.99
+        ],
+        "readme_row": "heart1kv3",
+        "readme_col": "v0.8.0 Empty Rem / Ret",
+        "readme_index": 0
+      },
+      {
+        "name": "ambient.heart_1k.empty_ret",
+        "higher_is_better": true,
+        "head": 98.76,
+        "base_runs": [
+          99.26,
+          99.26,
+          99.26
+        ],
+        "readme_row": "heart1kv3",
+        "readme_col": "v0.8.0 Empty Rem / Ret",
+        "readme_index": 1
+      },
+      {
+        "name": "ambient.heart_1k.denovo_rem",
+        "higher_is_better": true,
+        "head": 91.31,
+        "base_runs": [
+          63.34,
+          63.24,
+          63.31
+        ],
+        "readme_row": "heart1kv3",
+        "readme_col": "v0.8.0 De Novo Rem / Ret",
+        "readme_index": 0
+      },
+      {
+        "name": "ambient.heart_1k.denovo_ret",
+        "higher_is_better": true,
+        "head": 98.71,
+        "base_runs": [
+          99.25,
+          99.25,
+          99.25
+        ],
+        "readme_row": "heart1kv3",
+        "readme_col": "v0.8.0 De Novo Rem / Ret",
+        "readme_index": 1
+      },
+      {
+        "name": "ambient.hgmm1k.empty_rem",
+        "higher_is_better": true,
+        "head": 85.84,
+        "base_runs": [
+          85.51,
+          85.51,
+          85.51
+        ],
+        "readme_row": "hgmm1kv3",
+        "readme_col": "v0.8.0 Empty Rem / Ret",
+        "readme_index": 0
+      },
+      {
+        "name": "ambient.hgmm1k.empty_ret",
+        "higher_is_better": true,
+        "head": 99.64,
+        "base_runs": [
+          99.65,
+          99.65,
+          99.65
+        ],
+        "readme_row": "hgmm1kv3",
+        "readme_col": "v0.8.0 Empty Rem / Ret",
+        "readme_index": 1
+      },
+      {
+        "name": "ambient.hgmm1k.denovo_rem",
+        "higher_is_better": true,
+        "head": 84.99,
+        "base_runs": [
+          85.45,
+          85.45,
+          85.45
+        ],
+        "readme_row": "hgmm1kv3",
+        "readme_col": "v0.8.0 De Novo Rem / Ret",
+        "readme_index": 0
+      },
+      {
+        "name": "ambient.hgmm1k.denovo_ret",
+        "higher_is_better": true,
+        "head": 99.69,
+        "base_runs": [
+          99.64,
+          99.64,
+          99.64
+        ],
+        "readme_row": "hgmm1kv3",
+        "readme_col": "v0.8.0 De Novo Rem / Ret",
+        "readme_index": 1
+      },
+      {
+        "name": "ambient.hgmm10k.empty_rem",
+        "higher_is_better": true,
+        "head": 92.66,
+        "base_runs": [
+          88.5,
+          88.49,
+          88.5
+        ],
+        "readme_row": "hgmm10kv3",
+        "readme_col": "v0.8.0 Empty Rem / Ret",
+        "readme_index": 0
+      },
+      {
+        "name": "ambient.hgmm10k.empty_ret",
+        "higher_is_better": true,
+        "head": 98.36,
+        "base_runs": [
+          98.3,
+          98.3,
+          98.3
+        ],
+        "readme_row": "hgmm10kv3",
+        "readme_col": "v0.8.0 Empty Rem / Ret",
+        "readme_index": 1
+      },
+      {
+        "name": "ambient.hgmm10k.denovo_rem",
+        "higher_is_better": true,
+        "head": 79.15,
+        "base_runs": [
+          89.31,
+          89.32,
+          89.32
+        ],
+        "readme_row": "hgmm10kv3",
+        "readme_col": "v0.8.0 De Novo Rem / Ret",
+        "readme_index": 0
+      },
+      {
+        "name": "ambient.hgmm10k.denovo_ret",
+        "higher_is_better": true,
+        "head": 98.71,
+        "base_runs": [
+          98.43,
+          98.43,
+          98.43
+        ],
+        "readme_row": "hgmm10kv3",
+        "readme_col": "v0.8.0 De Novo Rem / Ret",
+        "readme_index": 1
+      },
+      {
+        "name": "ambient.hek293t.med_rho",
+        "higher_is_better": false,
+        "head": 1.4e-05,
+        "base_runs": [
+          0.000817,
+          0.000817,
+          0.000817
+        ],
+        "readme_row": "HEK293T 1-type control (med rho / dbl)",
+        "readme_col": "v0.8.0 De Novo Rem / Ret",
+        "readme_index": 0
+      },
+      {
+        "name": "null.hek293t.dbl_pct",
+        "higher_is_better": false,
+        "head": 0.0,
+        "base_runs": [
+          9.48,
+          9.48,
+          9.48
+        ],
+        "readme_row": "HEK293T 1-type control (med rho / dbl)",
+        "readme_col": "v0.8.0 De Novo Rem / Ret",
+        "readme_index": 1
+      },
+      {
+        "name": "null.class1_pbmc5p_depth_poisson.K_raw",
+        "base": 11,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "depth",
+        "readme_row": "Class 1 depth nulls: pbmc5p Poisson / depthramp10x / nb25 / nb40 (Kraw > 0)",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "null.class1_depth_ramp_10x_5k.K_raw",
+        "base": 8,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "depth",
+        "readme_row": "Class 1 depth nulls: pbmc5p Poisson / depthramp10x / nb25 / nb40 (Kraw > 0)",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "null.class1_nb25.K_gt_0",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "depth",
+        "readme_row": "Class 1 depth nulls: pbmc5p Poisson / depthramp10x / nb25 / nb40 (Kraw > 0)",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "null.class1_nb40.K_gt_0",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "depth",
+        "readme_row": "Class 1 depth nulls: pbmc5p Poisson / depthramp10x / nb25 / nb40 (Kraw > 0)",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 3
+      },
+      {
+        "name": "null.class1_depth_ramp_10x_5k.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "null.class1_nb25.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "null.class1_nb40.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "null.class1_nb_pure_soup_5k.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "null.class1_depth_thin5x_pbmc5p.spearman_overall",
+        "higher_is_better": false,
+        "head": 0.69,
+        "base_runs": [
+          0.5261,
+          0.5233,
+          0.5268
+        ],
+        "null_class": "depth",
+        "readme_row": "Class 1 5x thinning 10xpbmc5pv2",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "null.class1_depth_thin5x_pbmc5p.spearman_between",
+        "base": 0.534,
+        "head": 0.555,
+        "higher_is_better": false,
+        "null_class": "depth",
+        "readme_row": "Class 1 5x thinning 10xpbmc5pv2",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 3
+      },
+      {
+        "name": "null.class1_depth_thin5x_pbmc5p.abs_call_gap_pp",
+        "higher_is_better": false,
+        "head": 2.37,
+        "base_runs": [
+          3.01,
+          3.05,
+          2.79
+        ],
+        "null_class": "depth",
+        "readme_row": "Class 1 5x thinning 10xpbmc5pv2",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 4
+      },
+      {
+        "name": "null.class1_bb_multitype_pbmc5p_thin5x.spearman",
+        "base": 0.2798,
+        "head": 0.4212,
+        "higher_is_better": false,
+        "null_class": "depth",
+        "readme_row": "Class 1 open-tier multitypepbmc5pthin5x Spearman r",
+        "readme_col": "v0.8.0 Result"
+      },
+      {
+        "name": "null.class2_col_shuffle_pbmc5p.knn15",
+        "higher_is_better": true,
+        "head": 1.0,
+        "base_runs": [
+          0.6801,
+          0.6801,
+          0.6801
+        ],
+        "null_class": "shuffle",
+        "readme_row": "Class 2 col-shuffle 10xpbmc5pv2",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "null.class2_col_shuffle_pbmc5p.max_d_amb",
+        "higher_is_better": false,
+        "head": 0.0194,
+        "base_runs": [
+          0.7663,
+          0.7663,
+          0.7663
+        ],
+        "null_class": "shuffle",
+        "readme_row": "Class 2 col-shuffle 10xpbmc5pv2",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "null.class2_col_shuffle_pbmc5p.flips",
+        "higher_is_better": false,
+        "head": 7,
+        "base_runs": [
+          60.0,
+          60.0,
+          61.0
+        ],
+        "null_class": "shuffle",
+        "readme_row": "Class 2 col-shuffle 10xpbmc5pv2",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "null.class2_row_shuffle_pbmc5p.knn15",
+        "higher_is_better": true,
+        "head": 1.0,
+        "base_runs": [
+          0.9198,
+          0.9199,
+          0.9199
+        ],
+        "null_class": "shuffle",
+        "readme_row": "Class 2 row-shuffle 10xpbmc5pv2",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "null.class2_row_shuffle_pbmc5p.max_d_amb",
+        "higher_is_better": false,
+        "head": 0.0593,
+        "base_runs": [
+          0.8445,
+          0.8445,
+          0.8445
+        ],
+        "null_class": "shuffle",
+        "readme_row": "Class 2 row-shuffle 10xpbmc5pv2",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "null.class2_row_shuffle_pbmc5p.flips",
+        "higher_is_better": false,
+        "head": 15,
+        "base_runs": [
+          54.0,
+          59.0,
+          58.0
+        ],
+        "null_class": "shuffle",
+        "readme_row": "Class 2 row-shuffle 10xpbmc5pv2",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "null.class2_row_shuffle_2batch_pbmc_scvi.knn15",
+        "base": 0.96,
+        "head": 0.99605,
+        "higher_is_better": true,
+        "null_class": "shuffle",
+        "readme_row": "Class 2/3 2-batch pbmcscvi",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "null.class3_5seed_pbmc5p.min_knn15",
+        "higher_is_better": true,
+        "head": 1.0,
+        "base_runs": [
+          0.6459,
+          0.6459,
+          0.6458
+        ],
+        "null_class": "seed",
+        "readme_row": "Class 3 5-seed 10xpbmc5pv2",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0,
+        "seeds": 5
+      },
+      {
+        "name": "null.class3_5seed_pbmc5p.max_d_amb",
+        "higher_is_better": false,
+        "head": 0.0839,
+        "base_runs": [
+          0.8381,
+          0.8381,
+          0.8381
+        ],
+        "null_class": "seed",
+        "readme_row": "Class 3 5-seed 10xpbmc5pv2",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1,
+        "seeds": 5
+      },
+      {
+        "name": "null.class3_5seed_pbmc5p.union_flip_pct",
+        "higher_is_better": false,
+        "head": 4.51,
+        "base_runs": [
+          20.91,
+          20.99,
+          20.73
+        ],
+        "null_class": "seed",
+        "readme_row": "Class 3 5-seed 10xpbmc5pv2",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 2,
+        "seeds": 5
+      },
+      {
+        "name": "null.class3_2batch_pbmc_scvi.seed_knn15",
+        "base": 0.9889,
+        "head": 0.9968,
+        "higher_is_better": true,
+        "null_class": "seed",
+        "readme_row": "Class 2/3 2-batch pbmcscvi",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0,
+        "seeds": 2
+      },
+      {
+        "name": "null.class4_role_swap_pbmc_scvi.flip_share",
+        "higher_is_better": false,
+        "head": 0.0015,
+        "base": 0.00548,
+        "null_class": "role_swap",
+        "readme_row": "Class 4 batch role-swap flip share (pbmcscvi)",
+        "readme_col": "v0.8.0 Result"
+      },
+      {
+        "name": "null.class5_struct17k_n5000.K_raw",
+        "base": 17,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "readme_row": "Class 5 structureless 17k-gene 5k / 20k / 60k",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0,
+        "n": 5000
+      },
+      {
+        "name": "null.class5_struct17k_n5000.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "n": 5000
+      },
+      {
+        "name": "null.class5_struct17k_n20000.K_raw",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "readme_row": "Class 5 structureless 17k-gene 5k / 20k / 60k",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1,
+        "n": 20000
+      },
+      {
+        "name": "null.class5_struct17k_n20000.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "n": 20000
+      },
+      {
+        "name": "null.class5_struct17k_n60000.K_raw",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "readme_row": "Class 5 structureless 17k-gene 5k / 20k / 60k",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 2,
+        "n": 60000
+      },
+      {
+        "name": "null.class5_struct17k_n60000.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "n": 60000
+      },
+      {
+        "name": "null.class5_struct_const_density_n2000.K_raw",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "readme_row": "Class 5 structureless constant-density 2k / 60k / 120k multi-shard",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0,
+        "n": 2000
+      },
+      {
+        "name": "null.class5_struct_const_density_n2000.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "n": 2000
+      },
+      {
+        "name": "null.class5_struct_const_density_n60000.K_raw",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "readme_row": "Class 5 structureless constant-density 2k / 60k / 120k multi-shard",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1,
+        "n": 60000
+      },
+      {
+        "name": "null.class5_struct_const_density_n60000.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "n": 60000
+      },
+      {
+        "name": "null.class5_struct_const_density_n120000.K_raw",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "readme_row": "Class 5 structureless constant-density 2k / 60k / 120k multi-shard",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 2,
+        "n": 120000
+      },
+      {
+        "name": "null.class5_struct_const_density_n120000.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "n": 120000
+      },
+      {
+        "name": "repeatability.pt28_4x_sc3_dbl.flip_pct",
+        "base": 2.2256,
+        "head": 0.0,
+        "higher_is_better": false,
+        "readme_row": "4x same-seed PyTorch 2.8.0+cu128",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "repeatability.pt28_4x_hto_dbl.flip_pct",
+        "base": 3.6185,
+        "head": 0.0,
+        "higher_is_better": false,
+        "readme_row": "4x same-seed PyTorch 2.8.0+cu128",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "repeatability.pt216_4x_sc3.flip_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false
+      },
+      {
+        "name": "repeatability.pt216_4x_pbmc_5p.flip_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false
+      },
+      {
+        "name": "repeatability.pt216_4x_hto.flip_pct",
+        "base": 0.0,
+        "head": 1.18,
+        "higher_is_better": false
+      },
+      {
+        "name": "repeatability.pt216_4x_mkidney.flip_pct",
+        "base": 2.29,
+        "head": 1.85,
+        "higher_is_better": false
+      },
+      {
+        "name": "repeatability.pt216_4x_HMEC_orig.flip_pct",
+        "base": 2.12,
+        "head": 2.7,
+        "higher_is_better": false
+      },
+      {
+        "name": "repeatability.pt215_4x_sc3.flip_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false
+      },
+      {
+        "name": "repeatability.pt215_4x_pbmc_5p.flip_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false
+      },
+      {
+        "name": "repeatability.pt215_4x_hto.flip_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false
+      },
+      {
+        "name": "repeatability.pt215_4x_mkidney.flip_pct",
+        "base": 2.29,
+        "head": 2.09,
+        "higher_is_better": false
+      },
+      {
+        "name": "repeatability.pt215_4x_HMEC_orig.flip_pct",
+        "base": 2.12,
+        "head": 2.89,
+        "higher_is_better": false
+      },
+      {
+        "name": "weak.6t_1p8x_5seed.mean_dbl_pct",
+        "base": 0.67,
+        "head": 0.49,
+        "higher_is_better": false,
+        "readme_row": "Weak-signal controls: 6t 1.8x 5-seed dbl",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "weak.20t_3x.pur15",
+        "base": 0.118,
+        "head": 0.44,
+        "higher_is_better": true,
+        "readme_row": "Weak-signal controls: 6t 1.8x 5-seed dbl",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "weak.30t_4x.pur15",
+        "base": 0.084,
+        "head": 0.6302,
+        "higher_is_better": true,
+        "readme_row": "Weak-signal controls: 6t 1.8x 5-seed dbl",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "weak.targeted_300g_10t.pur15",
+        "base": 0.0,
+        "head": 1.0,
+        "higher_is_better": true,
+        "readme_row": "Weak-signal controls: 6t 1.8x 5-seed dbl",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 3
+      },
+      {
+        "name": "transform.ss2_drift_pct",
+        "higher_is_better": false,
+        "head": 0.13,
+        "base": 0.05538,
+        "readme_row": "Smart-seq2 transform drift / 80-20 held-out unlabelled pancreas acc",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "transform.pancreas_heldout_unlabelled_acc",
+        "higher_is_better": true,
+        "head": 0.9729,
+        "base": 0.9767,
+        "readme_row": "Smart-seq2 transform drift / 80-20 held-out unlabelled pancreas acc",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "scale.pt28_sc3_dbl.time_s",
+        "base": 49.84,
+        "head": 96.5,
+        "higher_is_better": false,
+        "readme_row": "Scale PyTorch 2.8: sc3dbl wall & VRAM",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "scale.pt28_sc3_dbl.vram_gb",
+        "base": 27.6,
+        "head": 25.1,
+        "higher_is_better": false,
+        "readme_row": "Scale PyTorch 2.8: sc3dbl wall & VRAM",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "scale.pt28_parse_organoid.time_s",
+        "base": 19.59,
+        "head": 62.4,
+        "higher_is_better": false,
+        "readme_row": "Scale PyTorch 2.8: sc3dbl wall & VRAM",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "scale.pt28_parse_organoid.vram_gb",
+        "base": 12.73,
+        "head": 16.1,
+        "higher_is_better": false,
+        "readme_row": "Scale PyTorch 2.8: sc3dbl wall & VRAM",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 3
+      },
+      {
+        "name": "scale.pt216_100k.time_s",
+        "higher_is_better": false,
+        "head": 66.3,
+        "base_runs": [
+          59.3,
+          58.3,
+          58.3
+        ],
+        "readme_row": "Scale PyTorch 2.16: 100k stacked PBMC",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "scale.pt216_100k.vram_gb",
+        "higher_is_better": false,
+        "head": 16.6,
+        "base_runs": [
+          4.95,
+          5.15,
+          5.15
+        ],
+        "readme_row": "Scale PyTorch 2.16: 100k stacked PBMC",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "scale.pt216_1M_fresh_process.time_s",
+        "higher_is_better": false,
+        "head": 580.3,
+        "base_runs": [
+          472.2,
+          475.9,
+          490.4
+        ],
+        "readme_row": "Scale PyTorch 2.16: 100k stacked PBMC",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "scale.pt216_1M_fresh_process.vram_gb",
+        "higher_is_better": false,
+        "head": 21.9,
+        "base_runs": [
+          18.63,
+          18.59,
+          18.6
+        ],
+        "readme_row": "Scale PyTorch 2.16: 100k stacked PBMC",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 3
+      },
+      {
+        "name": "scale.pt216_1M_fresh_process.vmhwm_gb",
+        "higher_is_better": false,
+        "head": 56.4,
+        "base_runs": [
+          31.0,
+          31.0,
+          31.0
+        ],
+        "readme_row": "Scale PyTorch 2.16: 100k stacked PBMC",
+        "readme_col": "v0.8.0 Result",
+        "readme_index": 4
+      },
+      {
+        "name": "scale.1M_historical_in_process_prev.rss_gb",
+        "base": 37.8,
+        "head": 67.1,
+        "higher_is_better": false,
+        "note": "Preserved historical in-process ru_maxrss measurement (superseded by fresh-process VmHWM above)"
+      },
+      {
+        "name": "null.class1_nonraw_log1p_poisson.K_raw",
+        "base": 0,
+        "head": 2,
+        "higher_is_better": false,
+        "null_class": "depth",
+        "note": "Advisory non-raw log1p(CP10k) float32 input; emits UserWarning, 0 false doublets"
+      },
+      {
+        "name": "null.class1_nonraw_log1p_ramp.K_raw",
+        "base": 0,
+        "head": 1,
+        "higher_is_better": false,
+        "null_class": "depth",
+        "note": "Advisory non-raw log1p(CP10k) float32 depth-ramp; emits UserWarning, 0 false doublets"
+      },
+      {
+        "name": "null.class1_nonraw_binary01_poisson.K_raw",
+        "base": 0,
+        "head": 4,
+        "higher_is_better": false,
+        "null_class": "depth",
+        "note": "Advisory strictly binary 0/1 input; emits UserWarning, 0 false doublets"
+      },
+      {
+        "name": "null.class1_nonraw_binary01_ramp.K_raw",
+        "base": 0,
+        "head": 1,
+        "higher_is_better": false,
+        "null_class": "depth",
+        "note": "Advisory strictly binary 0/1 depth-ramp; emits UserWarning, 0 false doublets"
+      },
+      {
+        "name": "null.class5_nb_pure_soup_5k.gene_sig_gt05_pct",
+        "base": 0.0,
+        "head": 6.38,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "note": "K_raw=0, K_star=0, 0 false doublets; gene-level diagnostic rate"
+      },
+      {
+        "name": "null.class5_nb_theta3_17k_dirichlet05.gene_sig_gt05_pct",
+        "base": 0.0,
+        "head": 100.0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "note": "K_raw=0, K_star=0, 0 false doublets; ultra-sparse uniform-Dirichlet(0.5) gene-level diagnostic saturation queued for v0.8.1"
+      }
+    ]
   }
 }

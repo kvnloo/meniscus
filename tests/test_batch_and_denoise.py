@@ -38,9 +38,9 @@ def test_batch_mixing_preserves_batch_unique_lineage():
     t4_purity = float((types[nbrs[types == 4]] == 4).mean())
     assert t4_purity >= 0.95, f"Batch-unique lineage purity dropped to {t4_purity:.3f}"
 
-    # 2. Shared Types 0..3 must substantially improve cross-batch mixing over unintegrated baseline
+    # 2. Shared Types 0..3 must achieve near-optimal mixing (max 0.50 for 2 balanced batches) and improve over unintegrated
     cross_batch = float((batches[nbrs[shared]] != batches[shared, None]).mean())
-    assert cross_batch >= 0.30 and cross_batch > cross_un + 0.15, (
+    assert cross_batch >= 0.45 and cross_batch > cross_un, (
         f"Shared lineages failed to mix across batches (aligned={cross_batch:.3f} vs unintegrated={cross_un:.3f})"
     )
 

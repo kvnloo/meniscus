@@ -129,3 +129,89 @@ def test_lazy_empty_adata_slicing_coo_and_sanitization():
     X_nan[21, 0] = np.nan
     with pytest.raises(ValueError, match="NaN"):
         _extract_aligned_empty_profile(ad_ref, SimpleNamespace(X=sp.csr_matrix(X_nan[:, ::-1]), var_names=emp_names[:G]))
+
+
+def test_row_block_matrix_subset_row_order_csr_and_backed(tmp_path):
+    """RowBlockMatrix with a strict subset row_order must set n_obs=len(row_order) on CSR and backed HDF5."""
+    anndata = pytest.importorskip("anndata")
+    from meniscus._matrix import RowBlockMatrix
+
+    rng = np.random.default_rng(17)
+    X = sp.csr_matrix(rng.poisson(1.5, size=(40, 16)).astype(np.float32))
+    subset = np.array([3, 7, 12, 25, 39], dtype=np.int64)
+    expected = X[subset].toarray()
+
+    def _collect(mat: RowBlockMatrix) -> np.ndarray:
+        out = np.zeros((mat.n_obs, mat.n_vars), dtype=np.float32)
+        for r0, r1, rl, cl, vl in mat.iter_blocks():
+            assert r1 <= mat.n_obs
+            out[rl.numpy() + r0, cl.numpy()] = vl.numpy()
+        return out
+
+    m_csr = RowBlockMatrix(X, device=torch.device("cpu"), row_order=subset)
+    assert m_csr.n_obs == len(subset)
+    np.testing.assert_allclose(_collect(m_csr), expected)
+
+    h5_path = tmp_path / "subset_backed.h5ad"
+    anndata.AnnData(X=X).write_h5ad(h5_path)
+    ad_bk = anndata.read_h5ad(h5_path, backed="r")
+    try:
+        m_bk = RowBlockMatrix(ad_bk.X, device=torch.device("cpu"), row_order=subset)
+        assert m_bk.n_obs == len(subset)
+        np.testing.assert_allclose(_collect(m_bk), expected)
+    finally:
+        ad_bk.file.close()
+
+
+def test_transform_mixed_seen_unseen_multi_unseen_and_multiplexed_batch_labels(tmp_path):
+    """transform() handles mixed seen+unseen samples, per-sample unseen phi_q, multiplexed batch lookup, and validation."""
+    anndata = pytest.importorskip("anndata")
+    import pandas as pd
+
+    rng = np.random.default_rng(23)
+    N_s, G_act, G_zero = 180, 90, 10
+    p = np.full((3, G_act), 1.0 / G_act)
+    for t in range(3):
+        p[t, t * 30 : (t + 1) * 30] *= 6.0
+    p /= p.sum(axis=1, keepdims=True)
+    types = np.repeat(np.arange(3), N_s // 3)
+    pad = sp.csr_matrix((N_s, G_zero), dtype=np.float32)
+    X_s0 = sp.hstack([sp.csr_matrix(rng.poisson(600.0 * p[types]).astype(np.float32)), pad], format="csr")
+    X_s1 = sp.hstack([sp.csr_matrix((rng.poisson(600.0 * p[types]) * 10.0).astype(np.float32)), pad], format="csr")
+    m = Meniscus(device="cpu", seed=0)
+    m.fit_transform(sp.vstack([X_s0, X_s1], format="csr"), batch_idx=np.array(["B0"] * N_s + ["B1"] * N_s), sample_idx=np.array(["S0"] * N_s + ["S1"] * N_s))
+    assert m.K_star_ > 0
+
+    pad30 = sp.csr_matrix((30, G_zero), dtype=np.float32)
+    X_na = sp.hstack([sp.csr_matrix(rng.poisson(600.0 * p[types[:30]]).astype(np.float32)), pad30], format="csr")
+    X_nb = sp.hstack([sp.csr_matrix((rng.poisson(600.0 * p[types[:30]]) * 12.0).astype(np.float32)), pad30], format="csr")
+    out_mix = m.transform(sp.vstack([X_s0[:30], X_na], format="csr"), sample_idx=np.array(["S0"] * 30 + ["NEW_A"] * 30))
+    np.testing.assert_allclose(out_mix["Z"][:30], m.transform(X_s0[:30], sample_idx=np.array(["S0"] * 30))["Z"], atol=1e-5)
+    np.testing.assert_allclose(out_mix["Z"][30:], m.transform(X_na, sample_idx=np.array(["NEW_A"] * 30))["Z"], atol=1e-5)
+
+    m.spec_state_["emb_mode"] = "asinh_pearson"
+    z_joint = m.transform(sp.vstack([X_na, X_nb], format="csr"), sample_idx=np.array(["NEW_A"] * 30 + ["NEW_B"] * 30))["Z"]
+    np.testing.assert_allclose(z_joint[:30], m.transform(X_na, sample_idx=np.array(["NEW_A"] * 30))["Z"], atol=1e-5)
+    np.testing.assert_allclose(z_joint[30:], m.transform(X_nb, sample_idx=np.array(["NEW_B"] * 30))["Z"], atol=1e-5)
+
+    X_sub = sp.vstack([X_s0[:20], X_s1[:20]], format="csr")
+    z_by_s = m.transform(X_sub, sample_idx=np.array(["S0"] * 20 + ["S1"] * 20))["Z"]
+    np.testing.assert_allclose(m.transform(X_sub, batch_idx=np.array(["B0"] * 20 + ["B1"] * 20))["Z"], z_by_s, atol=1e-5)
+
+    ad_q = anndata.AnnData(X=X_sub, obs=pd.DataFrame({"batch": ["B0"] * 20 + ["B1"] * 20, "sample": ["S0"] * 20 + ["NEW_B"] * 20}, index=[f"c{i}" for i in range(40)]))
+    np.testing.assert_allclose(m.transform(ad_q, batch_key="batch", copy=True).obsm["X_meniscus"], z_by_s, atol=1e-5)
+    z_ad_mix = m.transform(ad_q, sample_key="sample", copy=True).obsm["X_meniscus"]
+    h5_q = tmp_path / "query_mix.h5ad"
+    ad_q.write_h5ad(h5_q)
+    ad_bk_q = anndata.read_h5ad(h5_q, backed="r")
+    try:
+        np.testing.assert_allclose(m.transform(ad_bk_q, sample_key="sample")["Z"], z_ad_mix, atol=1e-5)
+    finally:
+        ad_bk_q.file.close()
+
+    with pytest.raises(KeyError, match="missing_sample"):
+        m.transform(ad_q, sample_key="missing_sample")
+    with pytest.raises(KeyError, match="missing_batch"):
+        m.transform(ad_q, batch_key="missing_batch")
+    with pytest.raises(ValueError, match="length 40"):
+        m.transform(X_sub, sample_idx=np.array(["S0"] * 5))

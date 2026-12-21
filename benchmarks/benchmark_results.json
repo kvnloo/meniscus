@@ -1,6 +1,6 @@
 {
-  "package_version": "0.8.0",
-  "version": "0.8.0",
+  "package_version": "0.8.1",
+  "version": "0.8.1",
   "v060_verified_runs": {
     "version": "0.6.0",
     "gpu": "NVIDIA H100 80GB HBM3",
@@ -5084,6 +5084,1971 @@
         "higher_is_better": false,
         "null_class": "structureless",
         "note": "K_raw=0, K_star=0, 0 false doublets; ultra-sparse uniform-Dirichlet(0.5) gene-level diagnostic saturation queued for v0.8.1"
+      }
+    ]
+  },
+  "v081_verified_runs": {
+    "base_version": "0.8.0",
+    "head_version": "0.8.1",
+    "metrics": [
+      {
+        "name": "open.dbl.sc3_v3_nextgem_hgmm10k_dbl.auprc",
+        "base": 0.9798343001952043,
+        "head": 0.979737,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.dbl.sc3_v3_nextgem_hgmm10k_dbl.f1",
+        "base": 0.8764652840396754,
+        "head": 0.882834,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.dbl.gse152981_pbmc_hto_dbl.auprc",
+        "base": 0.5346800067909019,
+        "head": 0.53486,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.dbl.gse152981_pbmc_hto_dbl.f1",
+        "base": 0.427819340537545,
+        "head": 0.427819,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.dbl.10x_hgmm_1k_v2_dbl.auprc",
+        "base": 1.0,
+        "head": 1.0,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.dbl.10x_hgmm_1k_v2_dbl.f1",
+        "base": 0.4,
+        "head": 0.4,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.dbl.stoeckius_cbmc_8k.auprc",
+        "base": 0.21720328364509311,
+        "head": 0.210729,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.dbl.stoeckius_cbmc_8k.f1",
+        "base": 0.10876132930513595,
+        "head": 0.084084,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.amb.sc3_v3_nextgem_hgmm10k.empty_rem",
+        "base": 95.390786,
+        "head": 95.368935,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.amb.sc3_v3_nextgem_hgmm10k.denovo_rem",
+        "base": 86.865658,
+        "head": 86.744718,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.amb.10x_20k_pbmc_ht_nextgem.empty_rem",
+        "base": 71.35634,
+        "head": 71.358201,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.amb.10x_20k_pbmc_ht_nextgem.denovo_rem",
+        "base": 62.199526,
+        "head": 62.200195,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.amb.10x_pbmc_5p_v2.empty_rem",
+        "base": 63.109743,
+        "head": 63.147795,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.amb.10x_pbmc_5p_v2.denovo_rem",
+        "base": 61.212543,
+        "head": 61.217,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.amb.10x_e18_mouse_brain_multiome.empty_rem",
+        "base": 66.349338,
+        "head": 66.726097,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.amb.10x_e18_mouse_brain_multiome.denovo_rem",
+        "base": 58.874874,
+        "head": 58.892904,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.amb.10x_heart_10k_v3.empty_rem",
+        "base": 47.471237,
+        "head": 51.16008,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.amb.10x_heart_10k_v3.denovo_rem",
+        "base": 52.835864,
+        "head": 52.838444,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.amb.10x_heart_10k_v3.empty_erythroid_rem",
+        "base": 40.24,
+        "head": 54.0,
+        "higher_is_better": true,
+        "note": "Erythroid off-target removal +13.76 pp"
+      },
+      {
+        "name": "open.amb.10x_heart_10k_v3.empty_pooled_rem",
+        "base": 43.675553,
+        "head": 55.002549,
+        "higher_is_better": true
+      },
+      {
+        "name": "open.mcv.10x_pbmc_5p_v2_mcv.p09_pdev",
+        "base": 0.41117903061757893,
+        "head": 0.409827,
+        "higher_is_better": false
+      },
+      {
+        "name": "open.mcv.10x_pbmc_5p_v2_mcv.p05_pdev",
+        "base": 0.8303626579261084,
+        "head": 0.81872,
+        "higher_is_better": false
+      },
+      {
+        "name": "open.mcv.10x_pbmc_5p_v2_mcv.p09_sqrt",
+        "base": 2.96455424726061,
+        "head": 2.964153,
+        "higher_is_better": false
+      },
+      {
+        "name": "open.mcv.10x_pbmc_5p_v2_mcv.p05_sqrt",
+        "base": 1.4439714506810035,
+        "head": 1.436933,
+        "higher_is_better": false
+      },
+      {
+        "name": "open.mcv.10x_neuron_10k_v3_mcv.p09_pdev",
+        "base": 0.5243770034474962,
+        "head": 0.521793,
+        "higher_is_better": false
+      },
+      {
+        "name": "open.mcv.10x_neuron_10k_v3_mcv.p05_pdev",
+        "base": 0.9464673721396777,
+        "head": 0.927439,
+        "higher_is_better": false
+      },
+      {
+        "name": "open.mcv.10x_neuron_10k_v3_mcv.p09_sqrt",
+        "base": 3.6582300246430317,
+        "head": 3.653373,
+        "higher_is_better": false
+      },
+      {
+        "name": "open.mcv.10x_neuron_10k_v3_mcv.p05_sqrt",
+        "base": 1.7400522861749343,
+        "head": 1.727216,
+        "higher_is_better": false
+      },
+      {
+        "name": "open.mcv.mean8.pdev",
+        "base": 0.6778,
+        "head": 0.669616,
+        "higher_is_better": false
+      },
+      {
+        "name": "open.mcv.mean8.sqrt",
+        "base": 2.453859,
+        "head": 2.448431,
+        "higher_is_better": false
+      },
+      {
+        "name": "open.kang3x.knn15_same",
+        "base": 0.858982,
+        "head": 0.582726,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "open.kang3x.linprobe_auroc",
+        "base": 0.946781,
+        "head": 0.585611,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "open.kang3x.norm_ratio_BA",
+        "base": 0.636656,
+        "head": 0.883433,
+        "higher_is_better": true,
+        "null_class": "depth"
+      },
+      {
+        "name": "open.kang3x.unit_Z_auroc",
+        "base": 0.95657,
+        "head": 0.64227,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "ecosystem.fulcrum090.kang3x_s0.da_pct",
+        "base": 47.3,
+        "head": 0.03,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "ecosystem.fulcrum090.kang3x_s1.da_pct",
+        "base": 27.7,
+        "head": 0.38,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "ecosystem.fulcrum090.kang3x_s0.state_sig",
+        "base": 9497.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "ecosystem.fulcrum090.kang3x_s1.state_sig",
+        "base": 6678.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "open_scib.parse_10x_organoid.bio",
+        "base": 0.5914,
+        "head": 0.614948,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.parse_10x_organoid.batch",
+        "base": 0.7789,
+        "head": 0.801532,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.parse_10x_organoid.total",
+        "base": 0.6663999281893336,
+        "head": 0.689582,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.wilk_seqwell_covid.bio",
+        "base": 0.6534,
+        "head": 0.646203,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.wilk_seqwell_covid.batch",
+        "base": 0.6412,
+        "head": 0.646267,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.wilk_seqwell_covid.total",
+        "base": 0.6484849601056082,
+        "head": 0.646229,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.kang_ifnb_clean.bio",
+        "base": 0.782,
+        "head": 0.770351,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.kang_ifnb_clean.batch",
+        "base": 0.8549,
+        "head": 0.823962,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.kang_ifnb_clean.total",
+        "base": 0.8111208635598367,
+        "head": 0.791796,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.op_dkd_kidney.bio",
+        "base": 0.7463,
+        "head": 0.750532,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.op_dkd_kidney.batch",
+        "base": 0.6551,
+        "head": 0.637266,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.op_dkd_kidney.total",
+        "base": 0.7098401643284571,
+        "head": 0.705226,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.kidney_multiome_obstruction.bio",
+        "base": 0.8011,
+        "head": 0.806185,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.kidney_multiome_obstruction.batch",
+        "base": 0.5861,
+        "head": 0.583175,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.kidney_multiome_obstruction.total",
+        "base": 0.7151231296580516,
+        "head": 0.716981,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.tms_aging_pancreas_10x.bio",
+        "base": 0.794,
+        "head": 0.840271,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.tms_aging_pancreas_10x.batch",
+        "base": 0.6996,
+        "head": 0.68922,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.tms_aging_pancreas_10x.total",
+        "base": 0.7561958692569961,
+        "head": 0.779851,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.tms_aging_muscle_ss2.bio",
+        "base": 0.8201,
+        "head": 0.81931,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.tms_aging_muscle_ss2.batch",
+        "base": 0.6745,
+        "head": 0.677751,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.tms_aging_muscle_ss2.total",
+        "base": 0.7618479667123796,
+        "head": 0.762686,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.scib_human_lung.bio",
+        "base": 0.6937,
+        "head": 0.704214,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.scib_human_lung.batch",
+        "base": 0.573,
+        "head": 0.571196,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.scib_human_lung.total",
+        "base": 0.6454275809464615,
+        "head": 0.651007,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.scib_immune_hum_mou.bio",
+        "base": 0.6278,
+        "head": 0.607831,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.scib_immune_hum_mou.batch",
+        "base": 0.4916,
+        "head": 0.471687,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.scib_immune_hum_mou.total",
+        "base": 0.5733225594523051,
+        "head": 0.553373,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.clean7.mean_bio",
+        "base": 0.7412,
+        "head": 0.7496857142857143,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.clean7.mean_batch",
+        "base": 0.6986,
+        "head": 0.6941675714285714,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.clean7.mean_total",
+        "base": 0.724145,
+        "head": 0.727479,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.all9.mean_bio",
+        "base": 0.7233,
+        "head": 0.7288716666666667,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.all9.mean_batch",
+        "base": 0.6617,
+        "head": 0.655784,
+        "higher_is_better": true
+      },
+      {
+        "name": "open_scib.all9.mean_total",
+        "base": 0.69864,
+        "head": 0.699637,
+        "higher_is_better": true
+      },
+      {
+        "name": "scib.pbmc_scvi.bio",
+        "base": 0.7765,
+        "head": 0.7755,
+        "higher_is_better": true
+      },
+      {
+        "name": "scib.pbmc_scvi.batch",
+        "base": 0.8935,
+        "head": 0.9155,
+        "higher_is_better": true
+      },
+      {
+        "name": "scib.pbmc_scvi.total",
+        "base": 0.8233,
+        "head": 0.8315,
+        "higher_is_better": true
+      },
+      {
+        "name": "scib.retina_scvi.bio",
+        "base": 0.8443,
+        "head": 0.8582,
+        "higher_is_better": true
+      },
+      {
+        "name": "scib.retina_scvi.batch",
+        "base": 0.8578,
+        "head": 0.8585,
+        "higher_is_better": true
+      },
+      {
+        "name": "scib.retina_scvi.total",
+        "base": 0.8497,
+        "head": 0.8583,
+        "higher_is_better": true
+      },
+      {
+        "name": "scib.heart_atlas_scvi.bio",
+        "base": 0.7908,
+        "head": 0.8013,
+        "higher_is_better": true
+      },
+      {
+        "name": "scib.heart_atlas_scvi.batch",
+        "base": 0.6062,
+        "head": 0.6082,
+        "higher_is_better": true
+      },
+      {
+        "name": "scib.heart_atlas_scvi.total",
+        "base": 0.717,
+        "head": 0.7241,
+        "higher_is_better": true
+      },
+      {
+        "name": "scib.spleen_lymph_scvi.bio",
+        "base": 0.6648,
+        "head": 0.7009,
+        "higher_is_better": true
+      },
+      {
+        "name": "scib.spleen_lymph_scvi.batch",
+        "base": 0.8829,
+        "head": 0.878,
+        "higher_is_better": true
+      },
+      {
+        "name": "scib.spleen_lymph_scvi.total",
+        "base": 0.7521,
+        "head": 0.7718,
+        "higher_is_better": true
+      },
+      {
+        "name": "scib.human_pancreas.bio",
+        "base": 0.8265,
+        "head": 0.8612,
+        "higher_is_better": true,
+        "note": "Matched unrounded inputs on both v0.8.0 and v0.8.1 (single scorer, PyTorch 2.16)"
+      },
+      {
+        "name": "scib.human_pancreas.batch",
+        "base": 0.6516,
+        "head": 0.6782,
+        "higher_is_better": true,
+        "note": "Matched unrounded inputs on both v0.8.0 and v0.8.1 (single scorer, PyTorch 2.16)"
+      },
+      {
+        "name": "scib.human_pancreas.total",
+        "base": 0.7565,
+        "head": 0.788,
+        "higher_is_better": true,
+        "note": "Matched unrounded inputs on both v0.8.0 and v0.8.1 (single scorer, PyTorch 2.16)"
+      },
+      {
+        "name": "scib.Immune_ALL_human.bio",
+        "base": 0.7526,
+        "head": 0.7395,
+        "higher_is_better": true,
+        "note": "Matched unrounded inputs on both v0.8.0 and v0.8.1 (single scorer, PyTorch 2.16)"
+      },
+      {
+        "name": "scib.Immune_ALL_human.batch",
+        "base": 0.6216,
+        "head": 0.6251,
+        "higher_is_better": true,
+        "note": "Matched unrounded inputs on both v0.8.0 and v0.8.1 (single scorer, PyTorch 2.16)"
+      },
+      {
+        "name": "scib.Immune_ALL_human.total",
+        "base": 0.7002,
+        "head": 0.6937,
+        "higher_is_better": true,
+        "note": "Matched unrounded inputs on both v0.8.0 and v0.8.1 (single scorer, PyTorch 2.16)"
+      },
+      {
+        "name": "scib.Lung_atlas_public.bio",
+        "base": 0.6936,
+        "head": 0.7042,
+        "higher_is_better": true,
+        "note": "Matched unrounded inputs on both v0.8.0 and v0.8.1 (single scorer, PyTorch 2.16)"
+      },
+      {
+        "name": "scib.Lung_atlas_public.batch",
+        "base": 0.6146,
+        "head": 0.6098,
+        "higher_is_better": true,
+        "note": "Matched unrounded inputs on both v0.8.0 and v0.8.1 (single scorer, PyTorch 2.16)"
+      },
+      {
+        "name": "scib.Lung_atlas_public.total",
+        "base": 0.662,
+        "head": 0.6665,
+        "higher_is_better": true,
+        "note": "Matched unrounded inputs on both v0.8.0 and v0.8.1 (single scorer, PyTorch 2.16)"
+      },
+      {
+        "name": "scib.clean4_orig.mean_bio",
+        "base": 0.7691,
+        "head": 0.783975,
+        "higher_is_better": true
+      },
+      {
+        "name": "scib.clean4_orig.mean_batch",
+        "base": 0.8101,
+        "head": 0.81505,
+        "higher_is_better": true
+      },
+      {
+        "name": "scib.clean4_orig.mean_total",
+        "base": 0.7855,
+        "head": 0.7964249999999999,
+        "higher_is_better": true
+      },
+      {
+        "name": "scib.all7_orig.mean_bio",
+        "base": 0.7641,
+        "head": 0.7773,
+        "higher_is_better": true,
+        "note": "Matched unrounded inputs on both v0.8.0 and v0.8.1 (single scorer, PyTorch 2.16)"
+      },
+      {
+        "name": "scib.all7_orig.mean_batch",
+        "base": 0.7326,
+        "head": 0.739,
+        "higher_is_better": true,
+        "note": "Matched unrounded inputs on both v0.8.0 and v0.8.1 (single scorer, PyTorch 2.16)"
+      },
+      {
+        "name": "scib.all7_orig.mean_total",
+        "base": 0.7515,
+        "head": 0.762,
+        "higher_is_better": true,
+        "note": "Matched unrounded inputs on both v0.8.0 and v0.8.1 (single scorer, PyTorch 2.16)"
+      },
+      {
+        "name": "doublets.HMEC-orig-MULTI.auroc",
+        "base": 0.7863,
+        "head": 0.7866,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.HMEC-orig-MULTI.auprc",
+        "base": 0.4936,
+        "head": 0.4936,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.HMEC-orig-MULTI.f1",
+        "base": 0.3356,
+        "head": 0.3338,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.HMEC-orig-MULTI.brier",
+        "base": 0.0915,
+        "head": 0.0915,
+        "higher_is_better": false
+      },
+      {
+        "name": "doublets.cline-ch.auroc",
+        "base": 0.6211,
+        "head": 0.6209,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.cline-ch.auprc",
+        "base": 0.4257,
+        "head": 0.4255,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.cline-ch.f1",
+        "base": 0.2829,
+        "head": 0.2827,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.cline-ch.brier",
+        "base": 0.1445,
+        "head": 0.1446,
+        "higher_is_better": false
+      },
+      {
+        "name": "doublets.hm-6k.auroc",
+        "base": 0.9993,
+        "head": 0.9994,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.hm-6k.auprc",
+        "base": 0.9785,
+        "head": 0.9786,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.hm-6k.f1",
+        "base": 0.863,
+        "head": 0.863,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.hm-6k.brier",
+        "base": 0.007,
+        "head": 0.007,
+        "higher_is_better": false
+      },
+      {
+        "name": "doublets.nuc-MULTI.auroc",
+        "base": 0.81,
+        "head": 0.8098,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.nuc-MULTI.auprc",
+        "base": 0.4831,
+        "head": 0.4838,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.nuc-MULTI.f1",
+        "base": 0.4533,
+        "head": 0.4596,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.nuc-MULTI.brier",
+        "base": 0.066,
+        "head": 0.0658,
+        "higher_is_better": false
+      },
+      {
+        "name": "doublets.pbmc-1A-dm.auroc",
+        "base": 0.8397,
+        "head": 0.8398,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-1A-dm.auprc",
+        "base": 0.5423,
+        "head": 0.5421,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-1A-dm.f1",
+        "base": 0.6099,
+        "head": 0.6099,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-1A-dm.brier",
+        "base": 0.0237,
+        "head": 0.0237,
+        "higher_is_better": false
+      },
+      {
+        "name": "doublets.pbmc-1C-dm.auroc",
+        "base": 0.862,
+        "head": 0.8618,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-1C-dm.auprc",
+        "base": 0.6087,
+        "head": 0.608,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-1C-dm.f1",
+        "base": 0.648,
+        "head": 0.648,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-1C-dm.brier",
+        "base": 0.033,
+        "head": 0.0329,
+        "higher_is_better": false
+      },
+      {
+        "name": "doublets.pbmc-ch.auroc",
+        "base": 0.8639,
+        "head": 0.8639,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-ch.auprc",
+        "base": 0.6783,
+        "head": 0.6782,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-ch.f1",
+        "base": 0.605,
+        "head": 0.6048,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-ch.brier",
+        "base": 0.0826,
+        "head": 0.0826,
+        "higher_is_better": false
+      },
+      {
+        "name": "doublets.pdx-MULTI.auroc",
+        "base": 0.7369,
+        "head": 0.7367,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pdx-MULTI.auprc",
+        "base": 0.4349,
+        "head": 0.4321,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pdx-MULTI.f1",
+        "base": 0.349,
+        "head": 0.3481,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pdx-MULTI.brier",
+        "base": 0.0907,
+        "head": 0.0909,
+        "higher_is_better": false
+      },
+      {
+        "name": "doublets.HEK-HMEC-MULTI.auroc",
+        "base": 0.8139,
+        "head": 0.8143,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.HEK-HMEC-MULTI.auprc",
+        "base": 0.4925,
+        "head": 0.4928,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.HEK-HMEC-MULTI.f1",
+        "base": 0.5422,
+        "head": 0.5412,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.HEK-HMEC-MULTI.brier",
+        "base": 0.0349,
+        "head": 0.0349,
+        "higher_is_better": false
+      },
+      {
+        "name": "doublets.HMEC-rep-MULTI.auroc",
+        "base": 0.7422,
+        "head": 0.7421,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.HMEC-rep-MULTI.auprc",
+        "base": 0.6366,
+        "head": 0.6367,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.HMEC-rep-MULTI.f1",
+        "base": 0.2967,
+        "head": 0.2955,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.HMEC-rep-MULTI.brier",
+        "base": 0.2001,
+        "head": 0.2003,
+        "higher_is_better": false
+      },
+      {
+        "name": "doublets.J293t-dm.auroc",
+        "base": 0.6076,
+        "head": 0.6057,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.J293t-dm.auprc",
+        "base": 0.2436,
+        "head": 0.2436,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.J293t-dm.f1",
+        "base": 0.2222,
+        "head": 0.2222,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.J293t-dm.brier",
+        "base": 0.0751,
+        "head": 0.0751,
+        "higher_is_better": false
+      },
+      {
+        "name": "doublets.hm-12k.auroc",
+        "base": 0.9981,
+        "head": 0.9981,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.hm-12k.auprc",
+        "base": 0.9694,
+        "head": 0.9694,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.hm-12k.f1",
+        "base": 0.8897,
+        "head": 0.8916,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.hm-12k.brier",
+        "base": 0.0134,
+        "head": 0.0134,
+        "higher_is_better": false
+      },
+      {
+        "name": "doublets.mkidney-ch.auroc",
+        "base": 0.708,
+        "head": 0.7078,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.mkidney-ch.auprc",
+        "base": 0.6033,
+        "head": 0.6031,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.mkidney-ch.f1",
+        "base": 0.397,
+        "head": 0.3975,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.mkidney-ch.brier",
+        "base": 0.23,
+        "head": 0.23,
+        "higher_is_better": false
+      },
+      {
+        "name": "doublets.pbmc-1B-dm.auroc",
+        "base": 0.8414,
+        "head": 0.8416,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-1B-dm.auprc",
+        "base": 0.4697,
+        "head": 0.4688,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-1B-dm.f1",
+        "base": 0.535,
+        "head": 0.5289,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-1B-dm.brier",
+        "base": 0.0282,
+        "head": 0.0281,
+        "higher_is_better": false
+      },
+      {
+        "name": "doublets.pbmc-2ctrl-dm.auroc",
+        "base": 0.9359,
+        "head": 0.9358,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-2ctrl-dm.auprc",
+        "base": 0.7002,
+        "head": 0.7004,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-2ctrl-dm.f1",
+        "base": 0.69,
+        "head": 0.6891,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-2ctrl-dm.brier",
+        "base": 0.0499,
+        "head": 0.0499,
+        "higher_is_better": false
+      },
+      {
+        "name": "doublets.pbmc-2stim-dm.auroc",
+        "base": 0.934,
+        "head": 0.934,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-2stim-dm.auprc",
+        "base": 0.6883,
+        "head": 0.6885,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-2stim-dm.f1",
+        "base": 0.6857,
+        "head": 0.6865,
+        "higher_is_better": true
+      },
+      {
+        "name": "doublets.pbmc-2stim-dm.brier",
+        "base": 0.0529,
+        "head": 0.0529,
+        "higher_is_better": false
+      },
+      {
+        "name": "dbl.xili_16_mean.auroc",
+        "base": 0.8188,
+        "head": 0.8186,
+        "higher_is_better": true
+      },
+      {
+        "name": "dbl.xili_16_mean.auprc",
+        "base": 0.5905,
+        "head": 0.5903,
+        "higher_is_better": true
+      },
+      {
+        "name": "dbl.xili_16_mean.f1",
+        "base": 0.5253,
+        "head": 0.5252,
+        "higher_is_better": true
+      },
+      {
+        "name": "dbl.xili_16_mean.brier",
+        "base": 0.0765,
+        "head": 0.0765,
+        "higher_is_better": false
+      },
+      {
+        "name": "amb.heart_1k.paired_empty_rem",
+        "base": 88.41,
+        "head": 88.44,
+        "higher_is_better": true
+      },
+      {
+        "name": "amb.heart_1k.paired_empty_ret",
+        "base": 98.85,
+        "head": 98.58,
+        "higher_is_better": true
+      },
+      {
+        "name": "amb.heart_1k.paired_denovo_rem",
+        "base": 84.49,
+        "head": 84.64,
+        "higher_is_better": true
+      },
+      {
+        "name": "amb.heart_1k.paired_denovo_ret",
+        "base": 98.82,
+        "head": 98.82,
+        "higher_is_better": true
+      },
+      {
+        "name": "amb.hgmm_1k.empty_rem",
+        "base": 85.84,
+        "head": 85.84,
+        "higher_is_better": true
+      },
+      {
+        "name": "amb.hgmm_1k.empty_ret",
+        "base": 99.64,
+        "head": 99.64,
+        "higher_is_better": true
+      },
+      {
+        "name": "amb.hgmm_1k.denovo_rem",
+        "base": 84.99,
+        "head": 85.0,
+        "higher_is_better": true
+      },
+      {
+        "name": "amb.hgmm_1k.denovo_ret",
+        "base": 99.69,
+        "head": 99.69,
+        "higher_is_better": true
+      },
+      {
+        "name": "amb.hgmm_10k.empty_rem",
+        "base": 92.66,
+        "head": 92.65,
+        "higher_is_better": true
+      },
+      {
+        "name": "amb.hgmm_10k.empty_ret",
+        "base": 98.36,
+        "head": 98.36,
+        "higher_is_better": true
+      },
+      {
+        "name": "amb.hgmm_10k.denovo_rem",
+        "base": 79.15,
+        "head": 79.15,
+        "higher_is_better": true
+      },
+      {
+        "name": "amb.hgmm_10k.denovo_ret",
+        "base": 98.71,
+        "head": 98.71,
+        "higher_is_better": true
+      },
+      {
+        "name": "amb.hek293t.med_rho",
+        "base": 1.4e-05,
+        "head": 1.4e-05,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "amb.hek293t.dbl_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "null.class1.poisson_pbmc5p.K_raw",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "null.class1.depth_ramp_10x.K_raw",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "null.class1.nb25.K_gt0",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "null.class1.nb40.K_gt0",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "null.class1.thin5x.overall_r",
+        "base": 0.69,
+        "head": 0.6963,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "null.class1.thin5x.within_thin_r",
+        "base": 0.422,
+        "head": 0.4144,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "null.class1.thin5x.within_unthin_r",
+        "base": 0.512,
+        "head": 0.5271,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "null.class1.thin5x.between_r",
+        "base": 0.555,
+        "head": 0.5602,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "null.class1.thin5x.gap_pp",
+        "base": 2.37,
+        "head": 2.55,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "null.class1.open_multitype_thin5x.spearman",
+        "base": 0.4212,
+        "head": 0.4213,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "null.class1.nonraw_log1p_poisson.K_raw",
+        "base": 2.0,
+        "head": 2.0,
+        "higher_is_better": false,
+        "null_class": "depth",
+        "note": "Non-raw input emits expected UserWarning; K_raw=2"
+      },
+      {
+        "name": "null.class1.nonraw_log1p_ramp.K_raw",
+        "base": 1.0,
+        "head": 1.0,
+        "higher_is_better": false,
+        "null_class": "depth",
+        "note": "Non-raw input emits expected UserWarning; K_raw=1"
+      },
+      {
+        "name": "null.class1.nonraw_binary01_poisson.K_raw",
+        "base": 4.0,
+        "head": 4.0,
+        "higher_is_better": false,
+        "null_class": "depth",
+        "note": "Binary 0/1 input emits expected UserWarning; K_raw=4"
+      },
+      {
+        "name": "null.class1.nonraw_binary01_ramp.K_raw",
+        "base": 1.0,
+        "head": 1.0,
+        "higher_is_better": false,
+        "null_class": "depth",
+        "note": "Binary 0/1 input emits expected UserWarning; K_raw=1"
+      },
+      {
+        "name": "null.class2.col_shuf_pbmc5p.knn15",
+        "base": 1.0,
+        "head": 1.0,
+        "higher_is_better": true,
+        "null_class": "shuffle"
+      },
+      {
+        "name": "null.class2.col_shuf_pbmc5p.flips",
+        "base": 7.0,
+        "head": 11.0,
+        "higher_is_better": false,
+        "null_class": "shuffle"
+      },
+      {
+        "name": "null.class2.row_shuf_pbmc5p.knn15",
+        "base": 1.0,
+        "head": 1.0,
+        "higher_is_better": true,
+        "null_class": "shuffle"
+      },
+      {
+        "name": "null.class2.row_shuf_pbmc5p.flips",
+        "base": 15.0,
+        "head": 14.0,
+        "higher_is_better": false,
+        "null_class": "shuffle"
+      },
+      {
+        "name": "null.class3.2batch_pbmc_scvi.seed_knn15",
+        "base": 0.9968,
+        "head": 0.99657,
+        "higher_is_better": true,
+        "null_class": "seed"
+      },
+      {
+        "name": "null.class2.2batch_pbmc_scvi.row_shuf_knn15",
+        "base": 0.99605,
+        "head": 0.99707,
+        "higher_is_better": true,
+        "null_class": "shuffle"
+      },
+      {
+        "name": "null.class3.5seed_pbmc5p.min_knn15",
+        "base": 1.0,
+        "head": 1.0,
+        "higher_is_better": true,
+        "null_class": "seed"
+      },
+      {
+        "name": "null.class3.5seed_pbmc5p.union_flip_pct",
+        "base": 4.51,
+        "head": 4.6624,
+        "higher_is_better": false,
+        "null_class": "seed"
+      },
+      {
+        "name": "null.class4.open_role_swap.max_d_prob",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "role_swap"
+      },
+      {
+        "name": "null.class5.struct17k_5k.K_raw",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "null.class5.struct17k_20k.K_raw",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "null.class5.struct17k_60k.K_raw",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "null.class5.struct17k_60k.wall_s",
+        "base": 11.46,
+        "head": 18.98,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "note": "Trade #2: includes 100-gene denoise() on 60k cells"
+      },
+      {
+        "name": "null.class5.nb_theta3_17k_dirichlet05.pct_sig_gt05",
+        "base": 100.0,
+        "head": 100.0,
+        "higher_is_better": false,
+        "null_class": "structureless",
+        "note": "K_raw=0, 0 false dbl; gene_significance saturation queued for v0.8.2"
+      },
+      {
+        "name": "repeat.pt28.4x_sc3.flip_pct",
+        "base": 0.0,
+        "head": 1.15,
+        "higher_is_better": false,
+        "null_class": "seed",
+        "note": "Trade #4: rep2 609 vs 604 calls (7/610)"
+      },
+      {
+        "name": "repeat.pt28.4x_hto.flip_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "seed"
+      },
+      {
+        "name": "repeat.pt28.4x_pbmc5p.flips",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "seed"
+      },
+      {
+        "name": "repeat.pt216.4x_sc3.flip_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "seed"
+      },
+      {
+        "name": "repeat.pt216.4x_hto.flip_pct",
+        "base": 1.18,
+        "head": 0.55,
+        "higher_is_better": false,
+        "null_class": "seed"
+      },
+      {
+        "name": "repeat.pt216.4x_pbmc5p.flip_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "seed"
+      },
+      {
+        "name": "repeat.pt216.8x_inproc_pbmc5p.flip_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "seed"
+      },
+      {
+        "name": "weak.20t_3x.pur15",
+        "base": 0.44,
+        "head": 0.387,
+        "higher_is_better": true
+      },
+      {
+        "name": "weak.30t_4x.pur15",
+        "base": 0.63,
+        "head": 0.559,
+        "higher_is_better": true
+      },
+      {
+        "name": "weak.300g_10t.pur15",
+        "base": 1.0,
+        "head": 1.0,
+        "higher_is_better": true
+      },
+      {
+        "name": "transform.ss2_drift_pct",
+        "base": 0.131,
+        "head": 0.0,
+        "higher_is_better": false
+      },
+      {
+        "name": "transform.save_load_max_diff",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false
+      },
+      {
+        "name": "scale.pt28.sc3_dbl.wall_s",
+        "base": 95.8835,
+        "head": 93.0007,
+        "higher_is_better": false
+      },
+      {
+        "name": "scale.pt28.sc3_dbl.alloc_vram_gib",
+        "base": 24.487373,
+        "head": 24.486533,
+        "higher_is_better": false
+      },
+      {
+        "name": "scale.pt28.parse.wall_s",
+        "base": 50.0114,
+        "head": 43.7504,
+        "higher_is_better": false
+      },
+      {
+        "name": "scale.pt28.parse.alloc_vram_gib",
+        "base": 15.756074,
+        "head": 11.588828,
+        "higher_is_better": false
+      },
+      {
+        "name": "scale.pt216.100k.wall_s",
+        "base": 66.3,
+        "head": 55.18,
+        "higher_is_better": false
+      },
+      {
+        "name": "scale.pt216.100k.vram_gb",
+        "base": 16.57,
+        "head": 14.18,
+        "higher_is_better": false
+      },
+      {
+        "name": "scale.pt216.1M_fresh.wall_s",
+        "base": 580.3,
+        "head": 538.09,
+        "higher_is_better": false
+      },
+      {
+        "name": "scale.pt216.1M_fresh.vram_gb",
+        "base": 21.86,
+        "head": 16.7,
+        "higher_is_better": false
+      },
+      {
+        "name": "scale.pt216.1M_fresh.vmhwm_gb",
+        "base": 56.37,
+        "head": 56.37,
+        "higher_is_better": false
+      },
+      {
+        "name": "trade1.hgmm1k_denoise_raw.pure_human_gt5pct",
+        "base": 1.0,
+        "head": 1.0,
+        "higher_is_better": false,
+        "note": "Pure-human >5% mouse raw unchanged (1/491)"
+      },
+      {
+        "name": "trade1.hgmm1k_denoise_raw.pure_human_p99_pct",
+        "base": 3.198,
+        "head": 2.023,
+        "higher_is_better": false,
+        "note": "Pure-human p99 improved -36.7%"
+      },
+      {
+        "name": "trade1.hgmm1k_denoise_raw.pure_human_max_pct",
+        "base": 5.48,
+        "head": 6.46,
+        "higher_is_better": false,
+        "note": "Trade #1: pure-human max rose slightly"
+      },
+      {
+        "name": "trade1.hgmm1k_denoise_raw.pure_mouse_gt5pct",
+        "base": 2.0,
+        "head": 15.0,
+        "higher_is_better": false,
+        "note": "Trade #1: mirror pure-mouse >5% human raw rose 2/532 -> 15/532"
+      },
+      {
+        "name": "trade1.hgmm1k_denoise_raw.pure_mouse_p99_pct",
+        "base": 3.141,
+        "head": 12.276,
+        "higher_is_better": false,
+        "note": "Trade #1: mirror pure-mouse p99 raw rose 3.141% -> 12.276%"
+      },
+      {
+        "name": "trade1.hgmm1k_denoise_clean_empty.pure_mouse_gt5pct",
+        "base": 1.0,
+        "head": 4.0,
+        "higher_is_better": false,
+        "note": "Trade #1: mirror pure-mouse >5% human on meniscus_clean empty 1/532 -> 4/532"
+      },
+      {
+        "name": "trade1.hgmm1k_denoise_clean_empty.pure_mouse_p99_pct",
+        "base": 1.51,
+        "head": 4.222,
+        "higher_is_better": false,
+        "note": "Trade #1: mirror pure-mouse p99 on meniscus_clean empty 1.510% -> 4.222%"
+      },
+      {
+        "name": "trade1.hgmm1k_denoise_clean_denovo.pure_mouse_gt5pct",
+        "base": 1.0,
+        "head": 4.0,
+        "higher_is_better": false,
+        "note": "Trade #1: mirror pure-mouse >5% human on meniscus_clean denovo 1/532 -> 4/532"
+      },
+      {
+        "name": "trade1.hgmm1k_denoise_clean_denovo.pure_mouse_p99_pct",
+        "base": 1.564,
+        "head": 4.575,
+        "higher_is_better": false,
+        "note": "Trade #1: mirror pure-mouse p99 on meniscus_clean denovo 1.564% -> 4.575%"
+      },
+      {
+        "name": "trade1.hgmm1k_denoise_raw.cross_umi_pct",
+        "base": 0.3417,
+        "head": 0.3577,
+        "higher_is_better": false,
+        "note": "Trade #1: aggregate cross-species UMI% +0.0160 pp raw"
+      },
+      {
+        "name": "trade2.hgmm1k_112k_denoise_empty.raw_wall_s",
+        "base": 1.001,
+        "head": 7.006,
+        "higher_is_better": false,
+        "note": "Trade #2: isolated 112k-gene denoise() 7.01 vs 1.00 s"
+      },
+      {
+        "name": "trade2.hgmm1k_112k_denoise_empty.clean_wall_s",
+        "base": 0.8778,
+        "head": 6.9104,
+        "higher_is_better": false,
+        "note": "Trade #2: isolated 112k-gene denoise(clean) 6.91 vs 0.88 s"
+      },
+      {
+        "name": "trade2.hgmm1k_112k_denoise_denovo.raw_wall_s",
+        "base": 1.2368,
+        "head": 7.2149,
+        "higher_is_better": false,
+        "note": "Trade #2: isolated 112k-gene denoise() 7.21 vs 1.24 s"
+      },
+      {
+        "name": "trade2.kang_denoise.wall_s",
+        "base": 1.09,
+        "head": 2.5,
+        "higher_is_better": false,
+        "note": "Trade #2: isolated Kang denoise() 2.50 vs 1.09 s"
+      },
+      {
+        "name": "trade_mem.wilk_seqwell_covid.alloc_vram_gib",
+        "base": 4.973936,
+        "head": 5.853223,
+        "higher_is_better": false,
+        "note": "Memory trade: wilk alloc VRAM 4.97 -> 5.85 GiB"
+      },
+      {
+        "name": "trade_mem.ambient_sc3_empty.rss_mib",
+        "base": 14391.71,
+        "head": 15995.16,
+        "higher_is_better": false,
+        "note": "Memory trade: ambient_sc3_empty RSS 14392 -> 15995 MiB"
+      },
+      {
+        "name": "trade_mem.mcv_neuron_p09.reserved_vram_gib",
+        "base": 7.876953,
+        "head": 9.544922,
+        "higher_is_better": false,
+        "note": "Memory trade: neuron MCV reserved VRAM 7.88 -> 9.54 GiB"
+      },
+      {
+        "name": "trade_mem.kang3x_s0.reserved_vram_gib",
+        "base": 2.759766,
+        "head": 4.857422,
+        "higher_is_better": false,
+        "note": "Memory trade: Kang 3x reserved VRAM 2.76 -> 4.86 GiB"
+      },
+      {
+        "name": "trade_synth.pcr_40x_denoise.mse_vs_truth",
+        "base": 0.0081,
+        "head": 0.0226,
+        "higher_is_better": false,
+        "note": "Smooth unrounded LOMO trade on synthetic 40x PCR MSE"
+      },
+      {
+        "name": "trade_synth.two_batch_toy.cross_batch_mix",
+        "base": 0.499,
+        "head": 0.447,
+        "higher_is_better": true,
+        "note": "Synthetic 2-batch toy mixing trade (overall scIB Total improved across open Clean-7, sealed, and original Clean-4; Batch rose on 7 model-selection atlases and dipped on open All-9 and sealed)"
+      },
+      {
+        "name": "sealed.dbl_primary.auprc",
+        "base": 0.5265,
+        "head": 0.5242,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.dbl_primary.auroc",
+        "base": 0.8439,
+        "head": 0.8435,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.dbl_primary.brier",
+        "base": 0.0536,
+        "head": 0.0537,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.dbl_primary.f1_auto",
+        "base": 0.5157,
+        "head": 0.526,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.dbl_primary.tied_at_1_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.dbl_primary.same_seed_4x_flip_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "seed"
+      },
+      {
+        "name": "sealed.dbl_primary.wall_s",
+        "base": 2.74,
+        "head": 2.33,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.dbl_primary.vram_mb",
+        "base": 3591.76,
+        "head": 2236.42,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.amb_empty.unfloored_rem_pct",
+        "base": 52.1,
+        "head": 52.28,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.amb_empty.unfloored_ret_pct",
+        "base": 95.03,
+        "head": 94.97,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.amb_empty.min100_rem_pct",
+        "base": 53.93,
+        "head": 54.14,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.amb_empty.min100_ret_pct",
+        "base": 96.78,
+        "head": 96.77,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.amb_empty.wall_s",
+        "base": 4.6,
+        "head": 4.33,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.amb_empty.vram_mb",
+        "base": 5363.9,
+        "head": 4527.96,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.amb_denovo.unfloored_rem_pct",
+        "base": 42.28,
+        "head": 42.28,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.amb_denovo.unfloored_ret_pct",
+        "base": 95.87,
+        "head": 95.86,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.amb_denovo.min100_rem_pct",
+        "base": 45.94,
+        "head": 45.98,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.amb_denovo.min100_ret_pct",
+        "base": 97.0,
+        "head": 97.0,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.amb_denovo.wall_s",
+        "base": 4.36,
+        "head": 3.99,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.amb_denovo.vram_mb",
+        "base": 5363.9,
+        "head": 4527.96,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.mcv.poisson_deviance",
+        "base": 0.2736,
+        "head": 0.2727,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.mcv.mse_sqrt_cp10k",
+        "base": 5.4398,
+        "head": 5.4274,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.mcv.cell_pearson_r",
+        "base": 0.458,
+        "head": 0.4597,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.mcv.gene_pearson_r",
+        "base": 0.145,
+        "head": 0.1501,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.mcv.wall_s",
+        "base": 4.19,
+        "head": 3.94,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.mcv.denoise_wall_s",
+        "base": 0.8,
+        "head": 0.88,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.mcv.vram_mb",
+        "base": 3588.57,
+        "head": 3026.52,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.latent.total",
+        "base": 0.5608,
+        "head": 0.5735,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.latent.bio",
+        "base": 0.5125,
+        "head": 0.5406,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.latent.batch",
+        "base": 0.6332,
+        "head": 0.6228,
+        "higher_is_better": true
+      },
+      {
+        "name": "sealed.latent.wall_s",
+        "base": 12.19,
+        "head": 9.85,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.latent.vram_mb",
+        "base": 10501.8,
+        "head": 6846.01,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.latent.rss_mb",
+        "base": 8460.82,
+        "head": 8493.44,
+        "higher_is_better": false
+      },
+      {
+        "name": "sealed.null3.true_5seed_union_flip_pct",
+        "base": 4.49,
+        "head": 4.62,
+        "higher_is_better": false,
+        "null_class": "seed"
+      },
+      {
+        "name": "sealed.null3.max_abs_delta_ambient",
+        "base": 0.0527,
+        "head": 0.0584,
+        "higher_is_better": false,
+        "null_class": "seed"
+      },
+      {
+        "name": "sealed.null3.min_knn15_jaccard",
+        "base": 1.0,
+        "head": 1.0,
+        "higher_is_better": true,
+        "null_class": "seed"
+      },
+      {
+        "name": "sealed.null3.max_union_flip_vs_seed0",
+        "base": 0.0235,
+        "head": 0.0261,
+        "higher_is_better": false,
+        "null_class": "seed"
+      },
+      {
+        "name": "sealed.null3.same_seed_0vs0_flip_rate",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "seed"
+      },
+      {
+        "name": "sealed.null5_17k_n5000.K_star",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "sealed.null5_17k_n5000.false_dbl",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "sealed.null5_17k_n5000.wall_s",
+        "base": 1.75,
+        "head": 2.3,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "sealed.null5_17k_n20000.K_star",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "sealed.null5_17k_n20000.false_dbl",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "sealed.null5_17k_n20000.wall_s",
+        "base": 3.59,
+        "head": 3.04,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "sealed.null5_17k_n60000.K_star",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "sealed.null5_17k_n60000.false_dbl",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "sealed.null5_17k_n60000.wall_s",
+        "base": 40.59,
+        "head": 40.42,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "transform.pancreas_heldout_unlabelled_acc",
+        "base": 0.97285,
+        "head": 0.9791,
+        "higher_is_better": true,
+        "note": "Paired 80/20 held-out pancreas 2-split mean (0.9741/0.9716 -> 0.9802/0.9780)"
+      },
+      {
+        "name": "null.class4.pbmc_scvi_role_swap.flip_share",
+        "base": 0.00166,
+        "head": 0.00133,
+        "higher_is_better": false,
+        "null_class": "role_swap"
+      },
+      {
+        "name": "null.class5.const_density_2k.K_raw",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "null.class5.const_density_60k.K_raw",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "null.class5.const_density_120k.K_raw",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "null.class1.poisson_pbmc5p.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "null.class1.depth_ramp_10x.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "depth"
+      },
+      {
+        "name": "null.class5.struct17k_5k.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "null.class5.struct17k_20k.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "null.class5.struct17k_60k.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "null_class": "structureless"
+      },
+      {
+        "name": "weak.6type_1p8x.mean_dbl_pct",
+        "base": 0.49,
+        "head": 0.49,
+        "higher_is_better": false
+      },
+      {
+        "name": "null.class3.5seed_pbmc5p_denovo_pt216.max_d_amb",
+        "base": 0.1733,
+        "head": 0.1702,
+        "higher_is_better": false,
+        "null_class": "seed"
       }
     ]
   }

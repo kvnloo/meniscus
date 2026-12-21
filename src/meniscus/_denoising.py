@@ -1,4 +1,4 @@
-"""Adaptive-manifold leave-one-out Gamma-Poisson conjugate Empirical-Bayes count denoiser."""
+"""Adaptive-manifold reversible co-neighbor leave-one-molecule-out (LOMO) count denoiser."""
 from __future__ import annotations
 
 import math
@@ -32,12 +32,8 @@ def _build_loo_transition_operator(
     cols_k = nbrs.detach().cpu().numpy().astype(np.int32).ravel()
     vals_k = W.detach().cpu().numpy().astype(np.float32).ravel()
     P_1 = sp.csr_matrix((vals_k, (rows_k, cols_k)), shape=(N, N), dtype=np.float32)
+    P_1.sort_indices()
     return P_1, k_den
-
-
-def _two_step_self_return(P_1: sp.csr_matrix) -> np.ndarray:
-    """Exact 2-step self-return probability d_i^(2) = (P_1^2)_ii = sum_j (P_1)_ij (P_1)_ji in O(nnz(P_1))."""
-    return np.asarray(P_1.multiply(P_1.T).sum(axis=1)).ravel().astype(np.float64)
 
 
 def _prepare_effective_counts(
@@ -56,14 +52,164 @@ def _prepare_effective_counts(
     return X_eff_csr.tocsr(), phi_cell, L
 
 
-def _to_device_csr(P_1: sp.csr_matrix, device: torch.device) -> torch.Tensor:
-    N = P_1.shape[0]
-    crow = torch.as_tensor(P_1.indptr, dtype=torch.int32, device=device)
-    col_p = torch.as_tensor(P_1.indices, dtype=torch.int32, device=device)
-    val_p = torch.as_tensor(P_1.data, dtype=torch.float32, device=device)
+def _build_reversible_factors(
+    P_1: sp.csr_matrix,
+    L_safe: np.ndarray,
+) -> tuple[sp.csr_matrix, sp.csr_matrix, np.ndarray]:
+    """Build reversible co-neighbor 2-hop factors K = B @ C with 1^T K = 1^T and K @ L_safe = L_safe.
+
+    B = diag(L_safe) @ P_1 @ diag(1 / (P_1^T @ L_safe)), C = P_1^T, and exact diagonal
+    d_i = K_ii = L_safe_i * sum_j (P_1)_ij^2 / (P_1^T L_safe)_j.
+    """
+    P1_s = P_1.tocsr().astype(np.float64)
+    P1_s.sort_indices()
+    s = np.maximum(np.asarray(P1_s.T @ L_safe).ravel(), 1e-12)
+    B_sp = (sp.diags(L_safe) @ P1_s @ sp.diags(1.0 / s)).tocsr()
+    B_sp.sort_indices()
+    C_sp = P1_s.T.tocsr()
+    C_sp.sort_indices()
+    d = np.clip(L_safe * np.asarray(P1_s.power(2) @ (1.0 / s)).ravel(), 0.0, 1.0 - 1e-12)
+    return B_sp, C_sp, d
+
+
+def _to_device_csr64(M: sp.csr_matrix, device: torch.device) -> torch.Tensor:
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", category=UserWarning)
-        return torch.sparse_csr_tensor(crow, col_p, val_p, size=(N, N), device=device)
+        return torch.sparse_csr_tensor(
+            torch.as_tensor(M.indptr, dtype=torch.int32, device=device),
+            torch.as_tensor(M.indices, dtype=torch.int32, device=device),
+            torch.as_tensor(M.data, dtype=torch.float64, device=device),
+            size=M.shape,
+            device=device,
+        )
+
+
+def _solve_lomo_2src_weights_torch(
+    Xg: torch.Tensor,
+    KX: torch.Tensor,
+    d_col: torch.Tensor,
+    ones_row: torch.Tensor,
+) -> torch.Tensor:
+    """Safeguarded 1-D Newton-bisection maximizing exact 2-source (K, own) LOMO log-likelihood on [0, 1]."""
+    delta = torch.minimum(Xg, torch.ones_like(Xg))
+    Ng = torch.matmul(ones_row, Xg)
+    denom = (Ng - delta).clamp(min=1e-12)
+    pK = (KX - d_col * delta).clamp(min=0.0) / denom
+    pOwn = (Xg - delta).clamp(min=0.0) / denom
+    mask_pos = (Xg > 0.0) & ((pK + pOwn) > 1e-15)
+    Xw = torch.where(mask_pos, Xg, torch.zeros_like(Xg))
+    b_sz = int(Xg.shape[1])
+    w_out = torch.ones(b_sz, dtype=torch.float64, device=Xg.device)
+    has_g = torch.matmul(ones_row, Xw).squeeze(0) > 0.0
+    if not bool(has_g.any().item()):
+        return w_out
+    # Skip all-zero or uninformative genes before Newton iterations
+    active = torch.nonzero(has_g, as_tuple=False).squeeze(1)
+    Xw_a = Xw[:, active]
+    pK_a = pK[:, active]
+    pOwn_a = pOwn[:, active]
+    diff = pK_a - pOwn_a
+    na = int(active.numel())
+    lo = torch.zeros(na, dtype=torch.float64, device=Xg.device)
+    hi = torch.ones(na, dtype=torch.float64, device=Xg.device)
+    w = torch.full((na,), 0.5, dtype=torch.float64, device=Xg.device)
+    for _ in range(32):
+        mix = (w[None, :] * pK_a + (1.0 - w[None, :]) * pOwn_a).clamp(min=1e-30)
+        ratio = diff / mix
+        g1 = torch.matmul(ones_row, Xw_a * ratio).squeeze(0)
+        g2 = -torch.matmul(ones_row, Xw_a * ratio * ratio).squeeze(0)
+        lo = torch.where(g1 > 0.0, w, lo)
+        hi = torch.where(g1 < 0.0, w, hi)
+        sg2 = torch.where(g2 < -1e-30, g2, torch.full_like(g2, -1.0))
+        step_n = torch.where(g2 < -1e-30, w - g1 / sg2, 0.5 * (lo + hi))
+        w_new = torch.where((step_n > lo) & (step_n < hi), step_n, 0.5 * (lo + hi))
+        if float(torch.max(torch.abs(w_new - w)).item()) <= 1e-12:
+            w = w_new
+            break
+        w = w_new
+    w_out[active] = w
+    return w_out
+
+
+def _solve_lomo_2src_weights_numpy(
+    Xg: np.ndarray,
+    KX: np.ndarray,
+    d_col: np.ndarray,
+) -> np.ndarray:
+    """CPU float64 safeguarded 1-D Newton-bisection for 2-source (K, own) LOMO weights on [0, 1]."""
+    delta = np.minimum(Xg, 1.0)
+    Ng = Xg.sum(axis=0, keepdims=True)
+    denom = np.maximum(Ng - delta, 1e-12)
+    pK = np.maximum(KX - d_col * delta, 0.0) / denom
+    pOwn = np.maximum(Xg - delta, 0.0) / denom
+    mask_pos = (Xg > 0.0) & ((pK + pOwn) > 1e-15)
+    Xw = np.where(mask_pos, Xg, 0.0)
+    b_sz = int(Xg.shape[1])
+    w_out = np.ones(b_sz, dtype=np.float64)
+    has_g = Xw.sum(axis=0) > 0.0
+    if not bool(np.any(has_g)):
+        return w_out
+    active = np.flatnonzero(has_g)
+    Xw_a = Xw[:, active]
+    pK_a = pK[:, active]
+    pOwn_a = pOwn[:, active]
+    diff = pK_a - pOwn_a
+    na = int(active.size)
+    lo = np.zeros(na, dtype=np.float64)
+    hi = np.ones(na, dtype=np.float64)
+    w = np.full(na, 0.5, dtype=np.float64)
+    for _ in range(32):
+        mix = np.maximum(w[None, :] * pK_a + (1.0 - w[None, :]) * pOwn_a, 1e-30)
+        ratio = diff / mix
+        g1 = (Xw_a * ratio).sum(axis=0)
+        g2 = -(Xw_a * ratio * ratio).sum(axis=0)
+        lo = np.where(g1 > 0.0, w, lo)
+        hi = np.where(g1 < 0.0, w, hi)
+        sg2 = np.where(g2 < -1e-30, g2, -1.0)
+        step_n = np.where(g2 < -1e-30, w - g1 / sg2, 0.5 * (lo + hi))
+        w_new = np.where((step_n > lo) & (step_n < hi), step_n, 0.5 * (lo + hi))
+        if float(np.max(np.abs(w_new - w))) <= 1e-12:
+            w = w_new
+            break
+        w = w_new
+    w_out[active] = w
+    return w_out
+
+
+def _compute_lomo_weights_streamed(
+    X_sub_csc: sp.csc_matrix,
+    B_sp: sp.csr_matrix,
+    C_sp: sp.csr_matrix,
+    d: np.ndarray,
+    device: torch.device,
+    chunk_genes: int,
+) -> np.ndarray:
+    """Compute per-gene 2-source LOMO weights w_g in bounded memory (O(N * chunk_genes) working buffer)."""
+    N, G_sub = X_sub_csc.shape
+    w_all = np.ones(G_sub, dtype=np.float64)
+    col_nnz = np.diff(X_sub_csc.indptr)
+    nz_genes = np.flatnonzero(col_nnz > 0)
+    if nz_genes.size == 0:
+        return w_all
+    use_gpu = (device.type == "cuda") and (B_sp.nnz < (1 << 31)) and (C_sp.nnz < (1 << 31))
+    if use_gpu:
+        B_t = _to_device_csr64(B_sp, device)
+        C_t = _to_device_csr64(C_sp, device)
+        d_col_t = torch.as_tensor(d, dtype=torch.float64, device=device)[:, None]
+        ones_row = torch.ones((1, N), dtype=torch.float64, device=device)
+        for p0 in range(0, nz_genes.size, chunk_genes):
+            g_sel = nz_genes[p0 : p0 + chunk_genes]
+            Xg = torch.as_tensor(X_sub_csc[:, g_sel].toarray(), dtype=torch.float64, device=device)
+            KX = torch.matmul(B_t, torch.matmul(C_t, Xg)).clamp(min=0.0)
+            w_all[g_sel] = _solve_lomo_2src_weights_torch(Xg, KX, d_col_t, ones_row).detach().cpu().numpy()
+    else:
+        d_col = d[:, None]
+        for p0 in range(0, nz_genes.size, chunk_genes):
+            g_sel = nz_genes[p0 : p0 + chunk_genes]
+            Xg = X_sub_csc[:, g_sel].toarray().astype(np.float64)
+            KX = np.maximum(B_sp @ (C_sp @ Xg), 0.0)
+            w_all[g_sel] = _solve_lomo_2src_weights_numpy(Xg, KX, d_col)
+    return w_all
 
 
 def denoise_adaptive_manifold_eb_gene_iter(
@@ -76,66 +222,91 @@ def denoise_adaptive_manifold_eb_gene_iter(
     gene_indices: np.ndarray | None = None,
     chunk_genes: int | None = None,
 ) -> Iterator[tuple[int, int, np.ndarray]]:
-    """Fast GPU/CPU two-step lazy streaming exact-LOO EB denoiser yielding (g0, g1, mu_eb_block).
+    """Streaming GPU/CPU 2-source per-gene LOMO (reversible K, own) denoiser yielding (g0, g1, mu_block).
 
-    Applies P_1 twice on device and subtracts the exact 2-step self-return diagonal
-    d2_i = sum_j (P_1)_ij (P_1)_ji without materializing P_2 = P_1 @ P_1 or dense (N, G).
+    Operates in effective molecule units (X / phi_cell), conserves exact per-gene effective
+    count mass, uses no global pool (w_0 = 0, so disconnected graph components have zero
+    cross-component transfer), and falls back to the rank-1 profile L_safe * p_g when Z_emb
+    has zero latent rank. ``theta_g`` is accepted for API compatibility.
     """
+    _ = theta_g
     N, G = X_csr.shape
     if Z_emb.shape[0] != N:
         raise ValueError(f"Z length ({Z_emb.shape[0]}) does not match X n_obs ({N})")
 
-    P_1, _ = _build_loo_transition_operator(Z_emb, device)
-    d2 = _two_step_self_return(P_1)
     X_eff_csr, phi_cell, L = _prepare_effective_counts(X_csr, batch_idx, phi_b)
     L_safe = np.maximum(L, 1.0)
-    L1 = np.maximum(P_1 @ L_safe, 1.0)
-    L_nbr2 = P_1 @ (P_1 @ L_safe) - d2 * L_safe
-    has_2hop = L_nbr2 > 1e-6
-    L_nbr = np.where(has_2hop, L_nbr2, L1)
-    L_nbr = np.maximum(L_nbr, 1e-6)
-
     if gene_indices is not None:
         g_idx = np.asarray(gene_indices, dtype=np.int64)
         X_sub_csc = X_eff_csr[:, g_idx].tocsc()
-        th_all = np.maximum(theta_g[g_idx].astype(np.float64), 1.0)
     else:
         X_sub_csc = X_eff_csr.tocsc()
-        th_all = np.maximum(theta_g.astype(np.float64), 1.0)
-
     G_sub = X_sub_csc.shape[1]
     if chunk_genes is None:
-        chunk_genes = max(16, min(512, int(64_000_000 // max(N, 1))))
+        chunk_genes = max(16, min(256, int(32_000_000 // max(N, 1))))
 
-    use_gpu = (device.type == "cuda") and (P_1.nnz < (1 << 31))
-    P1_dev = _to_device_csr(P_1, device) if use_gpu else None
-    L_safe_t = torch.as_tensor(L_safe, dtype=torch.float32, device=device) if use_gpu else None
-    L_nbr_t = torch.as_tensor(L_nbr, dtype=torch.float32, device=device) if use_gpu else None
-    d2_t = torch.as_tensor(d2, dtype=torch.float32, device=device)[:, None] if use_gpu else None
-    has_2hop_t = torch.as_tensor(has_2hop, dtype=torch.bool, device=device)[:, None] if use_gpu else None
-    phi_t = torch.as_tensor(phi_cell, dtype=torch.float32, device=device) if use_gpu else None
-    all_2hop = bool(np.all(has_2hop))
+    if Z_emb.shape[1] == 0 or N <= 1:
+        L_tot = max(float(L.sum()), 1.0)
+        for g0 in range(0, G_sub, chunk_genes):
+            g1 = min(G_sub, g0 + chunk_genes)
+            p_g = np.asarray(X_sub_csc[:, g0:g1].sum(axis=0)).ravel().astype(np.float64) / L_tot
+            yield g0, g1, (L_safe[:, None] * p_g[None, :] * phi_cell[:, None]).astype(np.float32)
+        return
 
-    for g0 in range(0, G_sub, chunk_genes):
-        g1 = min(G_sub, g0 + chunk_genes)
-        Xg_np = X_sub_csc[:, g0:g1].toarray()
-        if use_gpu and P1_dev is not None:
-            Xg_t = torch.as_tensor(Xg_np, dtype=torch.float32, device=device)
-            P1_X_t = torch.matmul(P1_dev, Xg_t)
-            X_nbr2_t = (torch.matmul(P1_dev, P1_X_t) - d2_t * Xg_t).clamp(min=0.0)
-            X_nbr_t = X_nbr2_t if all_2hop else torch.where(has_2hop_t, X_nbr2_t, P1_X_t)
-            mu_p = (X_nbr_t / L_nbr_t[:, None]) * L_safe_t[:, None]
-            th_t = torch.as_tensor(th_all[g0:g1], dtype=torch.float32, device=device)[None, :]
-            mu_c = ((mu_p * (th_t + Xg_t) / (th_t + mu_p).clamp(min=1e-12)) * phi_t[:, None]).detach().cpu().numpy().astype(np.float32)
-        else:
-            Xg_f = Xg_np.astype(np.float64)
-            P1_X = P_1 @ Xg_f
-            X_nbr2 = np.maximum(P_1 @ P1_X - d2[:, None] * Xg_f, 0.0)
-            X_nbr = X_nbr2 if all_2hop else np.where(has_2hop[:, None], X_nbr2, P1_X)
-            mu_p = (X_nbr / L_nbr[:, None]) * L_safe[:, None]
-            th_c = th_all[g0:g1][None, :]
-            mu_c = ((mu_p * (th_c + Xg_f) / np.maximum(th_c + mu_p, 1e-12)) * phi_cell[:, None]).astype(np.float32)
-        yield g0, g1, mu_c
+    P_1, _ = _build_loo_transition_operator(Z_emb, device)
+    B_sp, C_sp, d = _build_reversible_factors(P_1, L_safe)
+    col_nnz = np.diff(X_sub_csc.indptr)
+    use_gpu = (device.type == "cuda") and (B_sp.nnz < (1 << 31)) and (C_sp.nnz < (1 << 31))
+
+    if use_gpu:
+        B_t = _to_device_csr64(B_sp, device)
+        C_t = _to_device_csr64(C_sp, device)
+        d_col_t = torch.as_tensor(d, dtype=torch.float64, device=device)[:, None]
+        phi_t = torch.as_tensor(phi_cell, dtype=torch.float64, device=device)[:, None]
+        ones_row = torch.ones((1, N), dtype=torch.float64, device=device)
+        for g0 in range(0, G_sub, chunk_genes):
+            g1 = min(G_sub, g0 + chunk_genes)
+            blk_nnz = col_nnz[g0:g1]
+            if not bool(np.any(blk_nnz > 0)):
+                yield g0, g1, np.zeros((N, g1 - g0), dtype=np.float32)
+                continue
+            nz_loc = np.flatnonzero(blk_nnz > 0)
+            if nz_loc.size < (g1 - g0):
+                mu_c = np.zeros((N, g1 - g0), dtype=np.float32)
+                Xg = torch.as_tensor(X_sub_csc[:, g0 + nz_loc].toarray(), dtype=torch.float64, device=device)
+                KX = torch.matmul(B_t, torch.matmul(C_t, Xg)).clamp(min=0.0)
+                w_g = _solve_lomo_2src_weights_torch(Xg, KX, d_col_t, ones_row)
+                mu_c[:, nz_loc] = ((w_g[None, :] * KX + (1.0 - w_g[None, :]) * Xg) * phi_t).detach().cpu().numpy().astype(np.float32)
+                yield g0, g1, mu_c
+            else:
+                Xg = torch.as_tensor(X_sub_csc[:, g0:g1].toarray(), dtype=torch.float64, device=device)
+                KX = torch.matmul(B_t, torch.matmul(C_t, Xg)).clamp(min=0.0)
+                w_g = _solve_lomo_2src_weights_torch(Xg, KX, d_col_t, ones_row)
+                mu_c = ((w_g[None, :] * KX + (1.0 - w_g[None, :]) * Xg) * phi_t).detach().cpu().numpy().astype(np.float32)
+                yield g0, g1, mu_c
+    else:
+        d_col = d[:, None]
+        phi_col = phi_cell[:, None]
+        for g0 in range(0, G_sub, chunk_genes):
+            g1 = min(G_sub, g0 + chunk_genes)
+            blk_nnz = col_nnz[g0:g1]
+            if not bool(np.any(blk_nnz > 0)):
+                yield g0, g1, np.zeros((N, g1 - g0), dtype=np.float32)
+                continue
+            nz_loc = np.flatnonzero(blk_nnz > 0)
+            if nz_loc.size < (g1 - g0):
+                mu_c = np.zeros((N, g1 - g0), dtype=np.float32)
+                Xg = X_sub_csc[:, g0 + nz_loc].toarray().astype(np.float64)
+                KX = np.maximum(B_sp @ (C_sp @ Xg), 0.0)
+                w_g = _solve_lomo_2src_weights_numpy(Xg, KX, d_col)
+                mu_c[:, nz_loc] = ((w_g[None, :] * KX + (1.0 - w_g[None, :]) * Xg) * phi_col).astype(np.float32)
+                yield g0, g1, mu_c
+            else:
+                Xg = X_sub_csc[:, g0:g1].toarray().astype(np.float64)
+                KX = np.maximum(B_sp @ (C_sp @ Xg), 0.0)
+                w_g = _solve_lomo_2src_weights_numpy(Xg, KX, d_col)
+                mu_c = ((w_g[None, :] * KX + (1.0 - w_g[None, :]) * Xg) * phi_col).astype(np.float32)
+                yield g0, g1, mu_c
 
 
 def denoise_adaptive_manifold_eb_iter(
@@ -149,54 +320,62 @@ def denoise_adaptive_manifold_eb_iter(
     chunk_rows: int = 2048,
     axis: str = "cells",
 ) -> Iterator[tuple[int, int, np.ndarray]]:
-    """Streaming exact leave-one-out two-step adaptive-manifold EB denoiser."""
+    """Bounded-memory streaming 2-source per-gene LOMO denoiser over cell slabs or gene slabs.
+
+    For ``axis='cells'``, solves the O(G) per-gene LOMO weights in one streaming gene pass and
+    then emits each ``(s0, e0)`` cell slab via sparse ``(B[s0:e0] @ C) @ X_eff`` without ever
+    materializing an N x G dense array.
+    """
     if axis == "genes":
         yield from denoise_adaptive_manifold_eb_gene_iter(
-            X_csr, Z_emb, theta_g, batch_idx, device,
-            phi_b=phi_b, gene_indices=gene_indices, chunk_genes=chunk_rows if chunk_rows <= 1024 else None,
+            X_csr,
+            Z_emb,
+            theta_g,
+            batch_idx,
+            device,
+            phi_b=phi_b,
+            gene_indices=gene_indices,
+            chunk_genes=chunk_rows if chunk_rows <= 1024 else None,
         )
         return
 
+    _ = theta_g
     N, G = X_csr.shape
     if Z_emb.shape[0] != N:
         raise ValueError(f"Z length ({Z_emb.shape[0]}) does not match X n_obs ({N})")
 
-    P_1, _ = _build_loo_transition_operator(Z_emb, device)
-    d2 = _two_step_self_return(P_1)
     X_eff_csr, phi_cell, L = _prepare_effective_counts(X_csr, batch_idx, phi_b)
     L_safe = np.maximum(L, 1.0)
-    L1 = np.maximum(P_1 @ L_safe, 1.0)
-    L_nbr2 = P_1 @ (P_1 @ L_safe) - d2 * L_safe
-    has_2hop = L_nbr2 > 1e-6
-    L_nbr = np.maximum(np.where(has_2hop, L_nbr2, L1), 1e-6)
-
     if gene_indices is not None:
         g_idx = np.asarray(gene_indices, dtype=np.int64)
-        X_sub = X_eff_csr[:, g_idx].tocsr()
-        th = np.maximum(theta_g[g_idx].astype(np.float64), 1.0)[None, :]
+        X_sub_csr = X_eff_csr[:, g_idx].tocsr()
     else:
-        X_sub = X_eff_csr
-        th = np.maximum(theta_g.astype(np.float64), 1.0)[None, :]
+        X_sub_csr = X_eff_csr
+    G_sub = X_sub_csr.shape[1]
+    step_r = max(1, int(chunk_rows))
 
-    for s0 in range(0, N, chunk_rows):
-        e0 = min(N, s0 + chunk_rows)
-        P1_chunk = P_1[s0:e0]
-        P2_chunk = P1_chunk @ P_1
-        nz_cols = np.unique(P2_chunk.indices)
-        if nz_cols.size > 0:
-            X_nbr_c = (P2_chunk[:, nz_cols] @ X_sub[nz_cols]).toarray().astype(np.float64)
-        else:
-            X_nbr_c = np.zeros((e0 - s0, X_sub.shape[1]), dtype=np.float64)
-        X_arr_c = X_sub[s0:e0].toarray().astype(np.float64)
-        X_nbr2 = np.maximum(X_nbr_c - d2[s0:e0, None] * X_arr_c, 0.0)
-        h2_c = has_2hop[s0:e0]
-        if not np.all(h2_c):
-            P1_X_c = (P1_chunk @ X_sub).toarray().astype(np.float64)
-            X_nbr2 = np.where(h2_c[:, None], X_nbr2, P1_X_c)
-        p_prior_c = X_nbr2 / L_nbr[s0:e0, None]
-        mu_prior_c = p_prior_c * L_safe[s0:e0, None]
-        mu_c = ((mu_prior_c * (th + X_arr_c) / np.maximum(th + mu_prior_c, 1e-12)) * phi_cell[s0:e0, None]).astype(np.float32)
-        yield s0, e0, mu_c
+    if Z_emb.shape[1] == 0 or N <= 1:
+        L_tot = max(float(L.sum()), 1.0)
+        p_g = np.asarray(X_sub_csr.sum(axis=0)).ravel().astype(np.float64) / L_tot
+        for s0 in range(0, N, step_r):
+            e0 = min(N, s0 + step_r)
+            yield s0, e0, (L_safe[s0:e0, None] * p_g[None, :] * phi_cell[s0:e0, None]).astype(np.float32)
+        return
+
+    P_1, _ = _build_loo_transition_operator(Z_emb, device)
+    B_sp, C_sp, d = _build_reversible_factors(P_1, L_safe)
+    cg = max(16, min(256, int(32_000_000 // max(N, 1))))
+    w_all = _compute_lomo_weights_streamed(X_sub_csr.tocsc(), B_sp, C_sp, d, device, chunk_genes=cg)
+    X_sub_f64 = X_sub_csr.astype(np.float64)
+    w_row = w_all[None, :]
+    omw_row = 1.0 - w_row
+    for s0 in range(0, N, step_r):
+        e0 = min(N, s0 + step_r)
+        K_sub = (B_sp[s0:e0, :] @ C_sp).tocsr()
+        KX_blk = np.maximum((K_sub @ X_sub_f64).toarray(), 0.0)
+        X_blk = X_sub_f64[s0:e0, :].toarray()
+        mu_blk = ((w_row * KX_blk + omw_row * X_blk) * phi_cell[s0:e0, None]).astype(np.float32)
+        yield s0, e0, mu_blk
 
 
 def denoise_adaptive_manifold_eb(
@@ -210,7 +389,11 @@ def denoise_adaptive_manifold_eb(
     gene_indices: np.ndarray | None = None,
     chunk_rows: int = 2048,
 ) -> np.ndarray | tuple[sp.csr_matrix, np.ndarray]:
-    """Compute exact local-manifold leave-one-out Gamma-Poisson conjugate EB denoised expression rates."""
+    """Compute exact 2-source per-gene LOMO reversible co-neighbor denoised expression rates.
+
+    ``theta_g`` and ``chunk_rows`` are retained for API compatibility.
+    """
+    _ = chunk_rows
     N, G = X_csr.shape
     if Z_emb.shape[0] != N:
         raise ValueError(f"Z length ({Z_emb.shape[0]}) does not match X n_obs ({N})")
@@ -218,20 +401,14 @@ def denoise_adaptive_manifold_eb(
     if return_sparse_operator:
         P_1, _ = _build_loo_transition_operator(Z_emb, device)
         _, _, L = _prepare_effective_counts(X_csr, batch_idx, phi_b)
-        if N <= 100_000:
-            P_2 = (P_1 @ P_1).tocsr()
-            P_out = (P_2 - sp.diags(P_2.diagonal(), format="csr")).tocsr()
-            P_out.eliminate_zeros()
-            rs = np.asarray(P_out.sum(axis=1)).ravel()
-            deg = rs <= 1e-6
-            if np.any(deg):
-                # Fallback to 1-hop LOO for degenerate rows with zero 2-hop off-diagonal weight
-                mask_2 = sp.diags((~deg).astype(np.float32))
-                mask_1 = sp.diags(deg.astype(np.float32))
-                P_out = (mask_2 @ P_out + mask_1 @ P_1).tocsr()
-        else:
-            P_out = P_1
-        return P_out, L.astype(np.float32)
+        if N <= 100_000 and Z_emb.shape[1] > 0:
+            L_safe = np.maximum(L, 1.0)
+            B_sp, C_sp, _ = _build_reversible_factors(P_1, L_safe)
+            K_sp = (B_sp @ C_sp).tocsr()
+            K_loo = (K_sp - sp.diags(K_sp.diagonal(), format="csr")).tocsr().astype(np.float32)
+            K_loo.eliminate_zeros()
+            return K_loo, L.astype(np.float32)
+        return P_1, L.astype(np.float32)
 
     G_out = int(len(gene_indices)) if gene_indices is not None else G
     mu_eb = np.empty((N, G_out), dtype=np.float32)

@@ -16,6 +16,7 @@ from ._spectral import (
     estimate_batch_pcr_factor,
     refine_conditional_sample_pcr_factor,
     anscombe_nb_svd,
+    depth_norm_rate_svd,
     project_anscombe_nb_frozen,
     estimate_conditional_eb_dispersion_streamed,
 )
@@ -125,12 +126,15 @@ def _extract_aligned_empty_profile(
     adata: Any,
     empty_adata: Any,
     cell_totals: np.ndarray | None = None,
-) -> np.ndarray:
-    """Extract empty-droplet gene sums strictly aligned to adata.var_names with adaptive UMI ceiling.
+    return_sd_frac: bool = False,
+) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
+    """Extract empty-droplet gene sums (and empirical burst-lysis excess SD fraction) aligned to adata.var_names.
 
     Derives the empty-droplet UMI ceiling adaptively from the filtered cells' 5th-percentile
     depth (u_max = clamp(0.1 * Q_0.05(cell_UMI), 50, 500), defaulting to 100 when cell totals
-    are not provided), adapting smoothly across standard 10x, deep snRNA-seq, and Drop-seq.
+    are not provided). When ``return_sd_frac=True``, also computes the exact zero-constant
+    method-of-moments excess ambient fraction SD across empty droplets:
+    ``sd_frac[g] = sqrt(max(0, sum_i ((x_ig - L_i p_g)^2 - x_ig)) / sum_i L_i^2)``.
     """
     ref_genes = np.asarray(adata.var_names, dtype=str)
     emp_genes = np.asarray(empty_adata.var_names, dtype=str)
@@ -160,30 +164,60 @@ def _extract_aligned_empty_profile(
         em = (rt > 0) & (rt <= u_max)
         X_emp = _to_clean_csr(X_in[em] if np.any(em) else X_in)
         raw_sum = np.asarray(X_emp.sum(axis=0)).ravel().astype(np.float64)
+        L_emp = np.asarray(X_emp.sum(axis=1)).ravel().astype(np.float64)
+        s_x2 = np.asarray(X_emp.power(2).sum(axis=0)).ravel().astype(np.float64)
+        s_xL = np.asarray(X_emp.T.dot(L_emp)).ravel().astype(np.float64)
+        s_L2 = float(np.sum(L_emp * L_emp))
     elif _is_backed_matrix(X_in):
         n_emp = int(X_in.shape[0])
         g_emp = int(X_in.shape[1])
         raw_sum = np.zeros(g_emp, dtype=np.float64)
-        fallback_sum = np.zeros(g_emp, dtype=np.float64)
+        s_x2 = np.zeros(g_emp, dtype=np.float64)
+        s_xL = np.zeros(g_emp, dtype=np.float64)
+        s_L2 = 0.0
+        fb_sum = np.zeros(g_emp, dtype=np.float64)
+        fb_x2 = np.zeros(g_emp, dtype=np.float64)
+        fb_xL = np.zeros(g_emp, dtype=np.float64)
+        fb_L2 = 0.0
         any_em = False
         for s0 in range(0, n_emp, 32_768):
             e0 = min(n_emp, s0 + 32_768)
             sub = _to_clean_csr(X_in[s0:e0])
-            rt = np.asarray(sub.sum(axis=1)).ravel()
+            rt = np.asarray(sub.sum(axis=1)).ravel().astype(np.float64)
+            fb_sum += np.asarray(sub.sum(axis=0)).ravel().astype(np.float64)
+            fb_x2 += np.asarray(sub.power(2).sum(axis=0)).ravel().astype(np.float64)
+            fb_xL += np.asarray(sub.T.dot(rt)).ravel().astype(np.float64)
+            fb_L2 += float(np.sum(rt * rt))
             em = (rt > 0) & (rt <= u_max)
-            fallback_sum += np.asarray(sub.sum(axis=0)).ravel().astype(np.float64)
             if np.any(em):
                 any_em = True
-                raw_sum += np.asarray(sub[em].sum(axis=0)).ravel().astype(np.float64)
+                sub_e = sub[em]
+                rt_e = rt[em]
+                raw_sum += np.asarray(sub_e.sum(axis=0)).ravel().astype(np.float64)
+                s_x2 += np.asarray(sub_e.power(2).sum(axis=0)).ravel().astype(np.float64)
+                s_xL += np.asarray(sub_e.T.dot(rt_e)).ravel().astype(np.float64)
+                s_L2 += float(np.sum(rt_e * rt_e))
         if not any_em:
-            raw_sum = fallback_sum
+            raw_sum, s_x2, s_xL, s_L2 = fb_sum, fb_x2, fb_xL, fb_L2
     else:
-        arr = np.asarray(X_in, dtype=np.float32)
+        arr = np.asarray(X_in, dtype=np.float64)
         validate_sparse_data(arr)
         rt = arr.sum(axis=1)
         em = (rt > 0) & (rt <= u_max)
-        X_emp = _to_clean_csr(arr[em] if np.any(em) else arr)
-        raw_sum = np.asarray(X_emp.sum(axis=0)).ravel().astype(np.float64)
+        arr_e = arr[em] if np.any(em) else arr
+        rt_e = arr_e.sum(axis=1)
+        raw_sum = arr_e.sum(axis=0)
+        s_x2 = (arr_e * arr_e).sum(axis=0)
+        s_xL = arr_e.T @ rt_e
+        s_L2 = float(np.sum(rt_e * rt_e))
+
+    if float(raw_sum.sum()) <= 0.0:
+        raise ValueError("empty_adata has zero total counts after empty-droplet selection.")
+    p_e = raw_sum / max(float(raw_sum.sum()), 1.0)
+    excess_e = np.maximum(s_x2 - 2.0 * p_e * s_xL + (p_e * p_e) * s_L2 - raw_sum, 0.0)
+    sd_frac_emp = np.sqrt(excess_e / max(s_L2, 1.0))
+    if return_sd_frac:
+        return raw_sum[col_order], sd_frac_emp[col_order]
     return raw_sum[col_order]
 
 
@@ -292,11 +326,38 @@ class Meniscus:
         else:
             gene_sum = np.zeros(G_full, dtype=np.float64)
             cell_totals = np.zeros(N_full, dtype=np.float64)
+            bk_nz = 0
+            bk_nni = 0
+            bk_max = 0.0
+            bk_all1 = True
             for s0 in range(0, N_full, 32_768):
                 e0 = min(N_full, s0 + 32_768)
-                sub = _to_clean_csr(X_src[s0:e0], check_non_int=(s0 == 0))
+                sub = _to_clean_csr(X_src[s0:e0], check_non_int=False)
+                nz_bk = sub.data[sub.data > 0.0]
+                if nz_bk.size > 0:
+                    bk_nz += int(nz_bk.size)
+                    bk_nni += int(np.count_nonzero(np.abs(nz_bk - np.rint(nz_bk)) > 1e-4))
+                    cm_bk = float(nz_bk.max())
+                    if cm_bk > bk_max:
+                        bk_max = cm_bk
+                    bk_all1 = bk_all1 and (cm_bk == 1.0 and float(nz_bk.min()) == 1.0)
                 gene_sum += np.asarray(sub.sum(axis=0)).ravel().astype(np.float64)
                 cell_totals[s0:e0] = np.asarray(sub.sum(axis=1)).ravel().astype(np.float64)
+            if bk_nz > 0:
+                if bk_nni > 0:
+                    warnings.warn(
+                        f"Input matrix contains fractional entries ({100.0 * bk_nni / bk_nz:.2f}% non-integer; "
+                        f"max={bk_max:.4g}). Meniscus count physics expects raw non-negative molecule counts.",
+                        UserWarning,
+                        stacklevel=2,
+                    )
+                elif bk_all1:
+                    warnings.warn(
+                        "Input matrix is strictly binary (all nonzero entries equal 1). "
+                        "Meniscus count physics expects raw non-negative molecule counts.",
+                        UserWarning,
+                        stacklevel=2,
+                    )
 
         active_genes = gene_sum > 0
         if not np.any(active_genes):
@@ -304,8 +365,11 @@ class Meniscus:
         active_idx = np.flatnonzero(active_genes).astype(np.int64)
         G_act = int(active_idx.size)
 
+        empty_sd_frac: np.ndarray | None = None
         if is_ad and empty_profile is None and empty_adata is not None:
-            empty_profile = _extract_aligned_empty_profile(adata, empty_adata, cell_totals=cell_totals)
+            empty_profile, empty_sd_frac = _extract_aligned_empty_profile(
+                adata, empty_adata, cell_totals=cell_totals, return_sd_frac=True
+            )
 
         B = int(batch_idx_np.max()) + 1
         S = int(sample_idx_np.max()) + 1
@@ -393,7 +457,7 @@ class Meniscus:
                 singlet_w = torch.ones(N_full, dtype=torch.float32, device=device)
                 amb = decontaminate_ambient_spike_slab_streamed(
                     mat, phi_cell, state_amb, singlet_w, sample_starts, L_eff, theta_g, 1, S, G_act, G_full, active_idx,
-                    empty_profile=ep_act, phi_s=phi_s, n_em=6, materialize_clean=(materialize_clean and not is_backed),
+                    empty_profile=ep_act, empty_sd_frac=(empty_sd_frac[active_genes] if empty_sd_frac is not None else None), phi_s=phi_s, n_em=6, materialize_clean=(materialize_clean and not is_backed),
                 )
             else:
                 if materialize_clean and not is_backed:
@@ -425,11 +489,24 @@ class Meniscus:
             M_amb = int(state_amb.max().item()) + 1
             amb = decontaminate_ambient_spike_slab_streamed(
                 mat, phi_cell, state_amb, singlet_w, sample_starts, L_eff, theta_g, M_amb, S, G_act, G_full, active_idx,
-                empty_profile=ep_act, phi_s=phi_s, n_em=6, materialize_clean=(materialize_clean and not is_backed),
+                empty_profile=ep_act, empty_sd_frac=(empty_sd_frac[active_genes] if empty_sd_frac is not None else None), phi_s=phi_s, n_em=6, materialize_clean=(materialize_clean and not is_backed),
             )
             del Z_for_amb
 
-            # 6. Exact Block-Coordinate Z_orig Ridge-Intercept Cross-Batch Alignment (on batch_idx, weighted by singlet_w)
+            # 6. Depth-Invariant Rate Embedding Z_rate (globally centered log1p(X_eff * L_ref / L_eff) weighted
+            #    by zero-constant Smyth-2004 gene weights) + Cross-Batch Alignment (decoupled from Z_snr above
+            #    so rare-lineage detection and doublet calibration keep homoskedastic SNR while X_meniscus,
+            #    transform(), integration, denoise(), and downstream tools get depth-invariant geometry).
+            spec_rate = depth_norm_rate_svd(
+                mat, phi_cell, L_eff, spec_raw["L_ref"], spec_raw["gene_weight"], K_star, device, seed=self.seed
+            )
+            spec_raw["Z"] = spec_rate["Z"]
+            spec_raw["U"] = spec_rate["U"]
+            spec_raw["S"] = spec_rate["S"]
+            spec_raw["V"] = spec_rate["V"]
+            spec_raw["cm_w"] = spec_rate["cm_w"]
+            spec_raw["w_g"] = spec_rate["w_g"]
+            spec_raw["emb_mode"] = spec_rate["emb_mode"]
             Z_final_ord = (
                 batch_unique_safe_align(spec_raw["Z"], b_idx, singlet_w, B, n_rounds=10, seed=self.seed)
                 if B > 1
@@ -812,18 +889,17 @@ class Meniscus:
         genes: Any | None = None,
         chunk_rows: int = 2048,
     ) -> np.ndarray | tuple[sp.csr_matrix, np.ndarray]:
-        """Compute leave-one-out adaptive-manifold Gamma-Poisson EB denoised expression rates.
+        """Compute 2-source per-gene LOMO reversible co-neighbor denoised expression rates.
 
-        When ``return_sparse_operator=True``, returns ``(P_2, L)`` for ``N <= 100,000`` and
-        ``(P_1, L)`` for ``N > 100,000`` to bound sparse memory (to match exact leave-one-out
-        two-step denoising when applying ``P_1`` twice, subtract the self-return diagonal
-        ``d2_i = sum_j P_1[i, j] * P_1[j, i]`` from both numerator and denominator).
+        When ``return_sparse_operator=True``, returns ``(K_loo, L)`` for ``N <= 100,000``
+        (zero-diagonal leave-self-out reversible co-neighbor operator) and ``(P_1, L)``
+        for ``N > 100,000`` to bound sparse memory.
         """
         X_csr, Z_use, b_np, phi_use, gene_indices = self._resolve_denoise_inputs(
             data, layer, batch_key, batch_idx, Z, genes, sample_key=sample_key, sample_idx=sample_idx
         )
         if Z_use.shape[1] == 0:
-            # Structureless fit (K_raw == 0): exact global-pool Gamma-Poisson EB shrinkage toward L_i * p_glob_g.
+            # Structureless fit (K_raw == 0): exact rank-1 pool prediction L_i * p_glob_g.
             L_row = np.asarray(X_csr.sum(axis=1), dtype=np.float64).ravel()
             p_full = np.zeros(self.n_vars_full_, dtype=np.float64)
             p_full[self.active_genes_] = self.spec_state_["p_glob"].detach().cpu().numpy().astype(np.float64)
@@ -861,7 +937,7 @@ class Meniscus:
         chunk_rows: int = 2048,
         axis: str = "cells",
     ) -> Iterator[tuple[int, int, np.ndarray]]:
-        """Stream leave-one-out EB denoised rates by cell slabs (axis='cells') or GPU gene slabs (axis='genes')."""
+        """Stream 2-source LOMO denoised rates with bounded memory by cell slabs (axis='cells') or gene slabs (axis='genes')."""
         X_csr, Z_use, b_np, phi_use, gene_indices = self._resolve_denoise_inputs(
             data, layer, batch_key, batch_idx, Z, genes, sample_key=sample_key, sample_idx=sample_idx
         )
@@ -910,7 +986,8 @@ class Meniscus:
             return [[k, int(v), isinstance(k, int)] for k, v in m.items()]
 
         meta = {
-            "version": "0.8.0",
+            "version": "0.8.1",
+            "emb_mode": str(self.spec_state_.get("emb_mode", "asinh_pearson")),
             "seed": int(self.seed),
             "n_vars_full": int(self.n_vars_full_),
             "K_star": int(self.K_star_),
@@ -985,6 +1062,7 @@ class Meniscus:
                 "K_raw": int(meta["K_raw"]),
                 "tau_null": float(meta.get("tau_null", 0.0)),
                 "n_selected_genes": int(meta.get("n_selected_genes", 0)),
+                "emb_mode": str(meta.get("emb_mode", "asinh_pearson")),
             }
             m.Z_ref_ = torch.as_tensor(data["Z_ref"], dtype=torch.float32, device=dev)
             m.active_genes_ = np.asarray(data["active_genes"], dtype=bool)

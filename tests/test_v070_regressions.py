@@ -13,7 +13,7 @@ from meniscus._spectral import estimate_conditional_eb_dispersion_from_clusters,
 
 
 def test_denoise_two_step_exact_loo_zero_self_leakage():
-    """Perturbing cell i's count on a gene must not leak into its 2-step LOO prior (P_2)_ii == 0."""
+    """Reversible co-neighbor LOMO operator has zero diagonal on return_sparse_operator and exact dense-twin output."""
     rng = np.random.default_rng(11)
     N, G = 80, 20
     Z = rng.normal(size=(N, 4)).astype(np.float32)
@@ -21,26 +21,30 @@ def test_denoise_two_step_exact_loo_zero_self_leakage():
     theta_g = np.full(G, 10.0, dtype=np.float32)
     b = np.zeros(N, dtype=np.int64)
 
-    P_2, L_op = denoise_adaptive_manifold_eb(
+    K_loo, L_op = denoise_adaptive_manifold_eb(
         X, Z, theta_g, b, torch.device("cpu"), return_sparse_operator=True
     )
-    assert np.max(np.abs(P_2.diagonal())) == 0.0, "2-step transition operator leaked self-weight on diagonal"
-
-    # Move 50 counts from gene 1 to gene 0 in cell 0 so L_0 is unchanged; invert Gamma-Poisson posterior
-    # mu_eb = mu_p * (th + x) / (th + mu_p) -> mu_p = th * mu_eb / (th + x - mu_eb) on streaming output.
-    X_a = X.tolil()
-    X_a[0, 0] = 10.0
-    X_a[0, 1] = 60.0
-    X_a = X_a.tocsr()
-    X_b = X_a.tolil()
-    X_b[0, 0] = 60.0
-    X_b[0, 1] = 10.0
-    X_b = X_b.tocsr()
-    mu_a = float(denoise_adaptive_manifold_eb(X_a, Z, theta_g, b, torch.device("cpu"))[0, 0])
-    mu_b = float(denoise_adaptive_manifold_eb(X_b, Z, theta_g, b, torch.device("cpu"))[0, 0])
-    prior_a = 10.0 * mu_a / (10.0 + 10.0 - mu_a)
-    prior_b = 10.0 * mu_b / (10.0 + 60.0 - mu_b)
-    np.testing.assert_allclose(prior_a, prior_b, rtol=1e-5, atol=1e-5)
+    assert np.max(np.abs(K_loo.diagonal())) == 0.0, "Leave-self-out operator leaked self-weight on diagonal"
+    # Verify shipped denoiser output matches an independent exact dense float64 LOMO twin (guards d*delta self-exclusion!)
+    from meniscus._denoising import _build_loo_transition_operator, _build_reversible_factors
+    P_1, _ = _build_loo_transition_operator(Z, torch.device("cpu"))
+    B_sp, C_sp, d = _build_reversible_factors(P_1, np.maximum(L_op.astype(np.float64), 1.0))
+    K_full = (B_sp @ C_sp).toarray()
+    X_d = X.toarray().astype(np.float64)
+    KX = K_full @ X_d
+    delta = np.minimum(X_d, 1.0)
+    Ng = X_d.sum(axis=0, keepdims=True)
+    denom = np.maximum(Ng - delta, 1e-12)
+    pK = np.maximum(KX - d[:, None] * delta, 0.0) / denom
+    pOwn = np.maximum(X_d - delta, 0.0) / denom
+    grid = np.linspace(0.0, 1.0, 201)
+    Y_twin = np.empty_like(X_d)
+    for g in range(G):
+        m = (X_d[:, g] > 0) & ((pK[:, g] + pOwn[:, g]) > 1e-15)
+        best_w = grid[int(np.argmax([(X_d[m, g] * np.log(np.maximum(w * pK[m, g] + (1.0 - w) * pOwn[m, g], 1e-30))).sum() for w in grid]))]
+        Y_twin[:, g] = best_w * KX[:, g] + (1.0 - best_w) * X_d[:, g]
+    Y_ship = denoise_adaptive_manifold_eb(X, Z, theta_g, b, torch.device("cpu"))
+    assert np.max(np.abs(Y_ship - Y_twin)) / max(float(np.max(Y_twin)), 1.0) < 5e-3
 
 
 def test_kish_ess_bessel_unbiased_under_skewed_depths():

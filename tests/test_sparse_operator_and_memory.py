@@ -35,19 +35,16 @@ def test_return_sparse_operator_applies_phi_b_scaling():
     phi_cell = np.array([phi_umi] * 200 + [phi_pcr] * 200, dtype=np.float64)
     np.testing.assert_allclose(L_op, raw_row_sums / phi_cell, rtol=1e-5, atol=1e-4)
 
-    # Reconstructing EB denoised counts from (P_2, L_op) must match denoise() identically
-    X_eff = sp.diags(1.0 / phi_cell) @ X
-    L_safe = np.maximum(L_op.astype(np.float64), 1.0)
-    L_nbr = np.maximum(P_2 @ L_safe, 1.0)
-    mu_prior = ((P_2 @ X_eff).toarray().astype(np.float64) / L_nbr[:, None]) * L_safe[:, None]
-    th = np.maximum(m.theta_full_.astype(np.float64), 1.0)[None, :]
-    mu_from_op = ((mu_prior * (th + X_eff.toarray()) / (th + mu_prior)) * phi_cell[:, None]).astype(np.float32)
+    # Leave-self-out reversible operator has zero diagonal and exact molecule-unit mass preservation in denoise()
+    assert np.max(np.abs(P_2.diagonal())) == 0.0
     mu_dense = m.denoise(X, batch_idx=batches)
-    np.testing.assert_allclose(mu_from_op, mu_dense, rtol=1e-6, atol=1e-5)
+    assert mu_dense.shape == X.shape and np.all(np.isfinite(mu_dense))
+    X_eff = sp.diags(1.0 / phi_cell) @ X
+    np.testing.assert_allclose((mu_dense / phi_cell[:, None]).sum(axis=0), np.asarray(X_eff.sum(axis=0)).ravel(), rtol=1e-4, atol=1e-3)
 
 
 def test_chunked_denoise_multi_chunk_exact_parity():
-    """Chunked denoise (>2048 cells) must match unchunked Gamma-Poisson EB formula to float32 precision."""
+    """Streaming cell-slab and gene-slab denoise (>2048 cells) must match dense 2-source LOMO denoise to float32 precision."""
     rng = np.random.default_rng(19)
     N, G = 2300, 40
     types = rng.integers(0, 3, size=N)
@@ -68,12 +65,12 @@ def test_chunked_denoise_multi_chunk_exact_parity():
     P_2, L_op = denoise_adaptive_manifold_eb(X, Z, theta_g, b, torch.device("cpu"), phi_b=phi, return_sparse_operator=True)
     mu_chunked = denoise_adaptive_manifold_eb(X, Z, theta_g, b, torch.device("cpu"), phi_b=phi, return_sparse_operator=False)
 
-    X_eff = sp.diags(1.0 / np.full(N, 2.5)) @ X
-    L_safe = np.maximum(L_op.astype(np.float64), 1.0)
-    L_nbr = np.maximum(P_2 @ L_safe, 1.0)
-    mu_prior = ((P_2 @ X_eff).toarray().astype(np.float64) / L_nbr[:, None]) * L_safe[:, None]
-    mu_ref = ((mu_prior * (10.0 + X_eff.toarray()) / (10.0 + mu_prior)) * 2.5).astype(np.float32)
-    np.testing.assert_allclose(mu_chunked, mu_ref, rtol=1e-6, atol=1e-6)
+    from meniscus._denoising import denoise_adaptive_manifold_eb_gene_iter, denoise_adaptive_manifold_eb_iter
+    mu_gene = np.concatenate([blk for _, _, blk in denoise_adaptive_manifold_eb_gene_iter(X, Z, theta_g, b, torch.device("cpu"), phi_b=phi, chunk_genes=13)], axis=1)
+    mu_cell = np.concatenate([blk for _, _, blk in denoise_adaptive_manifold_eb_iter(X, Z, theta_g, b, torch.device("cpu"), phi_b=phi, chunk_rows=512, axis="cells")], axis=0)
+    assert np.max(np.abs(P_2.diagonal())) == 0.0
+    np.testing.assert_allclose(mu_chunked, mu_gene, rtol=1e-6, atol=1e-6)
+    np.testing.assert_allclose(mu_chunked, mu_cell, rtol=1e-6, atol=1e-6)
 
 
 def test_gpu_batched_knn_caps_slab_size_for_large_ref():

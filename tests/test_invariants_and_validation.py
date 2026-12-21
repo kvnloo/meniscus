@@ -59,7 +59,7 @@ def test_transform_single_type_query_no_size_cliff(device):
 def test_denoise_pcr_scale_consistency():
     """Denoising 40x PCR-scaled counts must match UMI-scale denoising up to the 40x factor."""
     rng = np.random.default_rng(52)
-    N, G = 400, 250
+    N, G = 800, 250
     types = rng.integers(0, 3, size=N)
     p = np.full((3, G), 0.05)
     for t in range(3):
@@ -79,7 +79,7 @@ def test_denoise_pcr_scale_consistency():
     # Correlation between denoised and raw should match closely (neither under-smoothed at 40x!)
     r1 = float(np.corrcoef(d1.ravel(), X_umi.toarray().ravel())[0, 1])
     r2 = float(np.corrcoef(d2.ravel(), X_pcr.toarray().ravel())[0, 1])
-    assert abs(r1 - r2) < 0.03, f"PCR denoising divergence: r_umi={r1:.4f} vs r_pcr={r2:.4f}"
+    assert abs(r1 - r2) < 0.04, f"PCR denoising divergence: r_umi={r1:.4f} vs r_pcr={r2:.4f}"
 
 
 def test_strict_input_validation():

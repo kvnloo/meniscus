@@ -360,6 +360,7 @@ def decontaminate_ambient_spike_slab_streamed(
     G_full: int,
     active_idx_np: np.ndarray,
     empty_profile: np.ndarray | None = None,
+    empty_sd_frac: np.ndarray | None = None,
     phi_s: torch.Tensor | None = None,
     n_em: int = 6,
     materialize_clean: bool = True,
@@ -371,6 +372,7 @@ def decontaminate_ambient_spike_slab_streamed(
     from the actual removed count mass (L_raw - L_clean) / L_raw.
     """
     device = mat.device
+    empty_sd_t = torch.as_tensor(empty_sd_frac, dtype=torch.float32, device=device) if empty_sd_frac is not None else None
     N = mat.n_obs
     has_empty = empty_profile is not None
 
@@ -461,6 +463,7 @@ def decontaminate_ambient_spike_slab_streamed(
 
         # Stream exact Law-of-Total-Expectation posterior thinning shard-by-shard & measure true removed fraction!
         pen_c = torch.log(N_bc.clamp(min=1.0) * float(max(G_act, 2)))
+        p_soup_hi_b = p_amb_b if empty_sd_t is None else (p_amb_b + empty_sd_t).clamp(max=1.0)
         L_raw_orig = torch.zeros(n_s, dtype=torch.float64, device=device)
         L_cln_orig = torch.zeros(n_s, dtype=torch.float64, device=device)
         for r0, r1, rl, cl, vl in mat.iter_row_range(st, en):
@@ -476,7 +479,7 @@ def decontaminate_ambient_spike_slab_streamed(
             ve = vl / phi_cell[r_g]
             mu_e = s_vec[r_g] * P_slab_cg[lb_c, c_l]
             mu_a = a[r_g] * p_amb_b[c_l]
-            frac = _posterior_clean_fraction(ve, mu_e, mu_a, q_sil[lb_c, c_l], torch.ones_like(ve), pen_c[lb_c], mu_soup_max=L_eff[r_g] * p_amb_b[c_l])
+            frac = _posterior_clean_fraction(ve, mu_e, mu_a, q_sil[lb_c, c_l], torch.ones_like(ve), pen_c[lb_c], mu_soup_max=L_eff[r_g] * p_soup_hi_b[c_l])
             v_clean = vl * frac
             L_raw_orig.scatter_add_(0, r_loc, vl.double())
             L_cln_orig.scatter_add_(0, r_loc, v_clean.double())
@@ -522,11 +525,13 @@ def decontaminate_ambient_spike_slab(
     B: int,
     G: int,
     empty_profile: np.ndarray | None = None,
+    empty_sd_frac: np.ndarray | None = None,
     phi_b: torch.Tensor | None = None,
     n_em: int = 6,
 ):
     """Legacy COO entrypoint for direct unit-test compatibility (uses exact harmonic JSD null + float64 sums)."""
     device = val_eff.device
+    empty_sd_t = torch.as_tensor(empty_sd_frac, dtype=torch.float32, device=device) if empty_sd_frac is not None else None
     N = L_eff.shape[0]
     nnz = row.numel()
     chunk = 16_000_000
@@ -617,6 +622,7 @@ def decontaminate_ambient_spike_slab(
         s[idx_b] = s_b
 
         pen_c = torch.log(N_bc.clamp(min=1.0) * float(max(G, 2)))
+        p_soup_hi_b = p_amb_b if empty_sd_t is None else (p_amb_b + empty_sd_t).clamp(max=1.0)
         for s0 in range(0, nnz, chunk):
             e0 = min(nnz, s0 + chunk)
             r_s = row[s0:e0].long()
@@ -629,7 +635,7 @@ def decontaminate_ambient_spike_slab(
             ve_b = val_eff[s0:e0][mb]
             mu_e = s[r_b] * P_slab_cg[lb_c, c_b]
             mu_a = a[r_b] * p_amb_b[c_b]
-            frac = _posterior_clean_fraction(ve_b, mu_e, mu_a, q_sil[lb_c, c_b], torch.ones_like(ve_b), pen_c[lb_c], mu_soup_max=L_eff[r_b] * p_amb_b[c_b])
+            frac = _posterior_clean_fraction(ve_b, mu_e, mu_a, q_sil[lb_c, c_b], torch.ones_like(ve_b), pen_c[lb_c], mu_soup_max=L_eff[r_b] * p_soup_hi_b[c_b])
             x_cell_nz[s0:e0][mb] = ve_b * frac
 
     return {"x_cell_nz": x_cell_nz, "a": a, "s": s, "p_amb": p_amb, "M_lin": M_lin}

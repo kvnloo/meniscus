@@ -1058,35 +1058,37 @@ def score_doublets_nb_pu(
                 del Z_sp_all, Zo_sp, Zg_sp, Zh_sp
             del Z_gt, L_gt, Z_ht, L_ht
 
-            # Core-anchored 2-lineage profile-alpha LLR and EB co-expression exclusivity (symmetric on obs & glob)
-            w_core = (torch.sigmoid(-s_ght_o) * singlet_w_b).clamp(min=0.02)
-            lin_pack = _fit_core_lineages(mat, phi_val, st, en, Z_b, G, s_ght_o, singlet_w_b, gen, seed=seed + 37 * s)
-            llr_o = _eval_llr_stream(mat, phi_val, st, en, L_b, G, lin_pack, device, top_k=1)
+            # Core-anchored 2-lineage profile-alpha LLR and EB co-expression exclusivity:
+            # On final-pass replicates (_step > n_warmup), singlet_w_b is frozen; local-depth covariates are invariant and lineage/co-expression models are frozen at the first final-pass replicate.
+            if (not is_final_pass) or (_step == n_warmup):
+                w_core = (torch.sigmoid(-s_ght_o) * singlet_w_b).clamp(min=0.02)
+                lin_pack = _fit_core_lineages(mat, phi_val, st, en, Z_b, G, s_ght_o, singlet_w_b, gen, seed=seed + 37 * s)
+                llr_o = _eval_llr_stream(mat, phi_val, st, en, L_b, G, lin_pack, device, top_k=1)
+                cx_model = _fit_coexpr_exclusivity_stream(mat, phi_val, st, en, G, w_g, w_core, device, max_genes=500)
+                pmi_o = _eval_coexpr_exclusivity_stream(mat, phi_val, st, en, cx_model, device)
+
+                # Singlet-anchored local and global log-depth covariates
+                keep_s = w_ref >= 0.5
+                if it > 0 and int(keep_s.sum().item()) >= max(k_nn, 15):
+                    Z_sr = Z_b_ref[keep_s]
+                    ls_sr = ls_ref[keep_s]
+                    _, nb_lo = _gpu_batched_knn_exact(Z_b, Z_sr, k=min(k_nn, int(Z_sr.shape[0])))
+                    dL_obs = ls_obs - ls_sr[nb_lo].median(dim=1).values
+                    ls_med = ls_sr.median()
+                    ls_mad = float((torch.median(torch.abs(ls_sr - ls_med)) * 1.4826).clamp(min=0.15).item())
+                else:
+                    Z_sr, ls_sr = Z_b_ref, ls_ref
+                    dL_obs = ls_obs - ls_ref[nb_lo_init].median(dim=1).values
+                    ls_med = ls_ref.median()
+                    ls_mad = float((torch.median(torch.abs(ls_ref - ls_med)) * 1.4826).clamp(min=0.15).item())
+                dL_ref = dL_obs[ref_sub] if ref_sub is not None else dL_obs
+                dL_mad = float((torch.median(torch.abs(dL_ref - torch.median(dL_ref))) * 1.4826).clamp(min=0.15).item())
             llr_g = _eval_llr_coo(r_syn, c_syn, v_syn, n_syn, L_syn_full, G, lin_pack, device, top_k=1)
-            cx_model = _fit_coexpr_exclusivity_stream(mat, phi_val, st, en, G, w_g, w_core, device, max_genes=500)
-            pmi_o = _eval_coexpr_exclusivity_stream(mat, phi_val, st, en, cx_model, device)
             pmi_g = _eval_coexpr_exclusivity_coo(r_syn, c_syn, v_syn, n_syn, cx_model, device)
             del c_syn
 
             l_sd = float(llr_g.std().clamp(min=0.15).item())
             p_sd = float(pmi_g.std().clamp(min=0.25).item())
-
-            # Singlet-anchored local and global log-depth covariates
-            keep_s = w_ref >= 0.5
-            if it > 0 and int(keep_s.sum().item()) >= max(k_nn, 15):
-                Z_sr = Z_b_ref[keep_s]
-                ls_sr = ls_ref[keep_s]
-                _, nb_lo = _gpu_batched_knn_exact(Z_b, Z_sr, k=min(k_nn, int(Z_sr.shape[0])))
-                dL_obs = ls_obs - ls_sr[nb_lo].median(dim=1).values
-                ls_med = ls_sr.median()
-                ls_mad = float((torch.median(torch.abs(ls_sr - ls_med)) * 1.4826).clamp(min=0.15).item())
-            else:
-                Z_sr, ls_sr = Z_b_ref, ls_ref
-                dL_obs = ls_obs - ls_ref[nb_lo_init].median(dim=1).values
-                ls_med = ls_ref.median()
-                ls_mad = float((torch.median(torch.abs(ls_ref - ls_med)) * 1.4826).clamp(min=0.15).item())
-            dL_ref = dL_obs[ref_sub] if ref_sub is not None else dL_obs
-            dL_mad = float((torch.median(torch.abs(dL_ref - torch.median(dL_ref))) * 1.4826).clamp(min=0.15).item())
 
             ls_syn = torch.log(L_syn_full.clamp(min=1.0))
             _, nb_ls = _gpu_batched_knn_exact(Z_syn_full, Z_sr, k=min(k_nn, int(Z_sr.shape[0])))

@@ -1401,6 +1401,150 @@ def anscombe_nb_svd(
     }
 
 
+
+
+def depth_norm_rate_svd(
+    mat: RowBlockMatrix,
+    phi_cell: torch.Tensor,
+    L_safe: torch.Tensor,
+    L_ref: float,
+    wiener_data: torch.Tensor,
+    K_use: int,
+    device: torch.device,
+    seed: int = 0,
+) -> dict:
+    """Compute depth-invariant rate embedding Z_rate on globally centered log1p(X_eff * L_ref / L_eff).
+
+    Decouples downstream composition geometry (X_meniscus, transform(), integration, denoise())
+    from the homoskedastic asinh-NB-Pearson detection space used for exact K_raw null calibration,
+    Smyth (2004) gene weights, doublet scoring, and rare-lineage ambient micro-clustering.
+    """
+    N, G = mat.n_obs, mat.n_vars
+    if K_use <= 0:
+        return {
+            "Z": torch.empty((N, 0), dtype=torch.float32, device=device),
+            "U": torch.empty((N, 0), dtype=torch.float32, device=device),
+            "S": torch.empty((0,), dtype=torch.float32, device=device),
+            "V": torch.empty((G, 0), dtype=torch.float32, device=device),
+            "cm_w": torch.zeros(G, dtype=torch.float32, device=device),
+            "w_g": torch.zeros(G, dtype=torch.float32, device=device),
+            "emb_mode": "rate_log1p",
+        }
+
+    sc_i = (float(L_ref) / L_safe.clamp(min=1.0)).float()
+    sum_y = torch.zeros(G, dtype=torch.float64, device=device)
+    sum_y2 = torch.zeros(G, dtype=torch.float64, device=device)
+    for r0, r1, rl, cl, vl in mat.iter_blocks():
+        if rl.numel() == 0:
+            continue
+        rg = rl.long() + r0
+        cs = cl.long()
+        ve = vl / phi_cell[rg]
+        ts = torch.log1p((ve * sc_i[rg]).clamp(min=0.0)).double()
+        sum_y.scatter_add_(0, cs, ts)
+        sum_y2.scatter_add_(0, cs, ts * ts)
+
+    inv_N = 1.0 / float(max(N, 1))
+    cm_e = sum_y * inv_N
+    v_tot_e = (sum_y2 * inv_N - cm_e * cm_e).clamp(min=1e-6)
+    w_e = (wiener_data.double() / torch.sqrt(v_tot_e)).float()
+    cm_ew64 = cm_e * w_e.double()
+
+    # Cache lexicographically sorted float64 CSR/CSR^T when single-block (<=128k cells),
+    # and stream block-by-block when multi-block so 1M+ corpora stay strictly bounded in VRAM.
+    def _build_blk_csr(rl_b: torch.Tensor, cl_b: torch.Tensor, vl_b: torch.Tensor, r0_b: int, nb_b: int, need_t: bool):
+        nnz_b = int(rl_b.numel())
+        assert nnz_b < (1 << 31), "Row-block nnz exceeds int32 CSR index capacity"
+        rl_l = rl_b.long()
+        cs_l = cl_b.long()
+        key_r = rl_l * G + cs_l
+        if nnz_b > 1 and bool((key_r[1:] <= key_r[:-1]).any().item()):
+            ord_r = torch.argsort(key_r)
+            rl_l = rl_l[ord_r]
+            cs_l = cs_l[ord_r]
+            vl_use = vl_b[ord_r]
+        else:
+            vl_use = vl_b
+        rg = rl_l + r0_b
+        ve = vl_use / phi_cell[rg]
+        vals_w = (torch.log1p((ve * sc_i[rg]).clamp(min=0.0)) * w_e[cs_l]).double()
+        if not need_t:
+            crow = torch.zeros(nb_b + 1, dtype=torch.int32, device=device)
+            crow[1:] = torch.cumsum(torch.bincount(rl_l, minlength=nb_b).to(torch.int32), dim=0, dtype=torch.int32)
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore", category=UserWarning)
+                return torch.sparse_csr_tensor(crow, cs_l.to(torch.int32), vals_w, size=(nb_b, G), device=device)
+        col_ord = torch.argsort(cs_l * nb_b + rl_l)
+        col_s = cs_l[col_ord]
+        row_s = rl_l[col_ord].to(torch.int32)
+        val_s = vals_w[col_ord]
+        ccol = torch.zeros(G + 1, dtype=torch.int32, device=device)
+        ccol[1:] = torch.cumsum(torch.bincount(col_s, minlength=G).to(torch.int32), dim=0, dtype=torch.int32)
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", category=UserWarning)
+            return torch.sparse_csr_tensor(ccol, row_s, val_s, size=(G, nb_b), device=device)
+
+    cached_single = None
+    if len(mat._blocks) == 1:
+        r0, r1, rl, cl, vl = next(mat.iter_blocks())
+        if rl.numel() > 0:
+            cached_single = (
+                _build_blk_csr(rl, cl, vl, r0, r1 - r0, need_t=False),
+                _build_blk_csr(rl, cl, vl, r0, r1 - r0, need_t=True),
+            )
+
+    def mv(V_in: torch.Tensor) -> torch.Tensor:
+        Vd = V_in.double()
+        shift_g = (cm_ew64 @ Vd)[None, :]
+        if cached_single is not None:
+            return (torch.matmul(cached_single[0], Vd) - shift_g).float()
+        out_m = torch.empty((N, Vd.shape[1]), dtype=torch.float64, device=device)
+        for r0, r1, rl, cl, vl in mat.iter_blocks():
+            if rl.numel() == 0:
+                out_m[r0:r1] = -shift_g
+            else:
+                D_b = _build_blk_csr(rl, cl, vl, r0, r1 - r0, need_t=False)
+                out_m[r0:r1] = torch.matmul(D_b, Vd) - shift_g
+                del D_b
+        return out_m.float()
+
+    def mvt(U_in: torch.Tensor) -> torch.Tensor:
+        Ud = U_in.double()
+        out_t = -(cm_ew64[:, None] * Ud.sum(dim=0, keepdim=True))
+        if cached_single is not None:
+            return (out_t + torch.matmul(cached_single[1], Ud)).float()
+        for r0, r1, rl, cl, vl in mat.iter_blocks():
+            if rl.numel() == 0:
+                continue
+            D_bT = _build_blk_csr(rl, cl, vl, r0, r1 - r0, need_t=True)
+            out_t = out_t + torch.matmul(D_bT, Ud[r0:r1])
+            del D_bT
+        return out_t.float()
+
+    gen = torch.Generator(device=device)
+    gen.manual_seed(int(seed) + 17)
+    r_sub = min(K_use + 12, min(N, G) - 1) if min(N, G) > 2 else 1
+    _, S_e, V_e = _converged_power_svd(
+        mv, mvt, G, r_sub, device, gen, min_iter=3, max_iter=6, tol=2e-3, col_priority=wiener_data.double() + 1e-6
+    )
+    K_out = min(K_use, int(S_e.shape[0]))
+    V_k = V_e[:, :K_out].float()
+    # Exact frozen-basis projection Z_rate = mv(V_k) ensures zero online transform() drift
+    Z_k = mv(V_k)
+    S_k = torch.linalg.norm(Z_k.double(), dim=0).clamp(min=1e-12).float()
+    U_k = Z_k / S_k[None, :]
+    del cached_single
+    return {
+        "Z": Z_k,
+        "U": U_k,
+        "S": S_k,
+        "V": V_k,
+        "cm_w": cm_ew64.float(),
+        "w_g": w_e,
+        "emb_mode": "rate_log1p",
+    }
+
+
 def project_anscombe_nb_frozen(
     mat_or_row,
     col_or_spec,
@@ -1415,6 +1559,99 @@ def project_anscombe_nb_frozen(
     Supports both RowBlockMatrix (streamed, constant VRAM) and legacy COO tensors.
     Requires ``p_glob`` inside ``spec_state`` (persist alongside ``cm_w``/``w_g`` in save/load).
     """
+    _st_chk = col_or_spec if isinstance(mat_or_row, RowBlockMatrix) else spec_state
+    if _st_chk is not None and _st_chk.get("emb_mode") == "rate_log1p":
+        st = _st_chk
+        V = st["V"]
+        K = int(V.shape[1])
+        cm_w = st["cm_w"]
+        w_g = st["w_g"]
+        L_ref = float(st["L_ref"])
+        if isinstance(mat_or_row, RowBlockMatrix):
+            mat_q = mat_or_row
+            device = mat_q.device
+            N_use = mat_q.n_obs
+            L_q = torch.zeros(N_use, dtype=torch.float64, device=device)
+            for r0, r1, rl, cl, vl in mat_q.iter_blocks():
+                if rl.numel() > 0:
+                    rg = rl.long() + r0
+                    ve = vl.double() / phi_cell[rg].double() if phi_cell is not None else vl.double()
+                    L_q.scatter_add_(0, rg, ve)
+            L_qs = L_q.clamp(min=1.0).float()
+            if K == 0:
+                return torch.empty((N_use, 0), dtype=torch.float32, device=device), L_qs
+            sc_q = (L_ref / L_qs).float()
+            Vd = V.double()
+            G_v = int(V.shape[0])
+            Z_q64 = torch.zeros((N_use, K), dtype=torch.float64, device=device)
+            for r0, r1, rl, cl, vl in mat_q.iter_blocks():
+                nnz_b = int(rl.numel())
+                if nnz_b == 0:
+                    continue
+                assert nnz_b < (1 << 31), "Query block nnz exceeds int32 CSR index capacity"
+                nb = r1 - r0
+                rl_l = rl.long()
+                cs_l = cl.long()
+                key_r = rl_l * G_v + cs_l
+                if nnz_b > 1 and bool((key_r[1:] <= key_r[:-1]).any().item()):
+                    ord_r = torch.argsort(key_r)
+                    rl_l = rl_l[ord_r]
+                    cs_l = cs_l[ord_r]
+                    vl_use = vl[ord_r]
+                else:
+                    vl_use = vl
+                rg = rl_l + r0
+                ve = vl_use / phi_cell[rg] if phi_cell is not None else vl_use
+                ts64 = (torch.log1p((ve * sc_q[rg]).clamp(min=0.0)) * w_g[cs_l]).double()
+                crow = torch.zeros(nb + 1, dtype=torch.int32, device=device)
+                crow[1:] = torch.cumsum(torch.bincount(rl_l, minlength=nb).to(torch.int32), dim=0, dtype=torch.int32)
+                with warnings.catch_warnings():
+                    warnings.filterwarnings("ignore", category=UserWarning)
+                    S_b = torch.sparse_csr_tensor(crow, cs_l.to(torch.int32), ts64, size=(nb, G_v), device=device)
+                Z_q64[r0:r1] = torch.matmul(S_b, Vd)
+            Z_q = Z_q64.float()
+        else:
+            row_q, col_q = mat_or_row, col_or_spec
+            assert val_eff_q is not None and N_q is not None and spec_state is not None
+            device = val_eff_q.device
+            N_use = int(N_q)
+            L_q = torch.zeros(N_use, dtype=torch.float64, device=device)
+            if row_q.numel() > 0:
+                L_q.scatter_add_(0, row_q.long(), val_eff_q.double())
+            L_qs = L_q.clamp(min=1.0).float()
+            if K == 0:
+                return torch.empty((N_use, 0), dtype=torch.float32, device=device), L_qs
+            sc_q = (L_ref / L_qs).float()
+            Vd = V.double()
+            G_v = int(V.shape[0])
+            nnz_q = int(row_q.numel())
+            assert nnz_q < (1 << 31), "Query COO nnz exceeds int32 CSR index capacity"
+            if nnz_q == 0:
+                Z_q = torch.zeros((N_use, K), dtype=torch.float32, device=device)
+            else:
+                rl = row_q.long()
+                cl = col_q.long()
+                key = rl * G_v + cl
+                if nnz_q > 1 and bool((key[1:] <= key[:-1]).any().item()):
+                    ord_k = torch.argsort(key)
+                    rl = rl[ord_k]
+                    cl = cl[ord_k]
+                    vq = val_eff_q[ord_k]
+                else:
+                    vq = val_eff_q
+                ts64 = (torch.log1p((vq * sc_q[rl]).clamp(min=0.0)) * w_g[cl]).double()
+                crow = torch.zeros(N_use + 1, dtype=torch.int32, device=device)
+                crow[1:] = torch.cumsum(torch.bincount(rl, minlength=N_use).to(torch.int32), dim=0, dtype=torch.int32)
+                with warnings.catch_warnings():
+                    warnings.filterwarnings("ignore", category=UserWarning)
+                    S_q = torch.sparse_csr_tensor(crow, cl.to(torch.int32), ts64, size=(N_use, G_v), device=device)
+                Z_q = torch.matmul(S_q, Vd).float()
+        if recenter_cohort and N_use > 1:
+            Z_q = Z_q - Z_q.mean(dim=0, keepdim=True)
+        else:
+            Z_q = Z_q - (cm_w.double() @ V.double()).float()[None, :]
+        return Z_q, L_qs
+
     if isinstance(mat_or_row, RowBlockMatrix):
         mat_q: RowBlockMatrix = mat_or_row
         st = col_or_spec
@@ -1442,15 +1679,21 @@ def project_anscombe_nb_frozen(
 
         Z_q64 = torch.zeros((N_use, K), dtype=torch.float64, device=device)
         Vd = V.double()
+        G_v = int(V.shape[0])
         for r0, r1, rl, cl, vl in mat_q.iter_blocks():
-            nnz_b = rl.numel()
-            for s0 in range(0, nnz_b, 8_000_000):
-                e0 = min(nnz_b, s0 + 8_000_000)
-                rs = rl[s0:e0].long() + r0
-                cs = cl[s0:e0].long()
-                ve = vl[s0:e0] / phi_cell[rs] if phi_cell is not None else vl[s0:e0]
-                ts = _asinh_pearson_delta(ve, L_qs[rs] * p_glob[cs], inv_th) * w_g[cs]
-                Z_q64.index_add_(0, rs, Vd[cs] * ts.double()[:, None])
+            if rl.numel() == 0:
+                continue
+            nb = r1 - r0
+            rg = rl.long() + r0
+            cs = cl.long()
+            ve = vl / phi_cell[rg] if phi_cell is not None else vl
+            ts64 = (_asinh_pearson_delta(ve, L_qs[rg] * p_glob[cs], inv_th) * w_g[cs]).double()
+            crow = torch.zeros(nb + 1, dtype=torch.int32, device=device)
+            crow[1:] = torch.cumsum(torch.bincount(rl.long(), minlength=nb).to(torch.int32), dim=0, dtype=torch.int32)
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore", category=UserWarning)
+                S_b = torch.sparse_csr_tensor(crow, cl.to(torch.int32), ts64, size=(nb, G_v), device=device)
+            Z_q64[r0:r1] = torch.matmul(S_b, Vd)
         Z_q = Z_q64.float()
     else:
         row_q, col_q = mat_or_row, col_or_spec
@@ -1472,16 +1715,31 @@ def project_anscombe_nb_frozen(
         _chunked_scatter_add_1d(L_q, row_q, val_eff_q.double())
         L_qs = L_q.clamp(min=1.0).float()
 
-        Z_q64 = torch.zeros((N_q, K), dtype=torch.float64, device=device)
         Vd = V.double()
-        nnz_q = row_q.numel()
-        for s0 in range(0, nnz_q, 8_000_000):
-            e0 = min(nnz_q, s0 + 8_000_000)
-            rs = row_q[s0:e0].long()
-            cs = col_q[s0:e0].long()
-            ts = _asinh_pearson_delta(val_eff_q[s0:e0], L_qs[rs] * p_glob[cs], inv_th) * w_g[cs]
-            Z_q64.index_add_(0, rs, Vd[cs] * ts.double()[:, None])
-        Z_q = Z_q64.float()
+        G_v = int(V.shape[0])
+        nnz_q = int(row_q.numel())
+        assert nnz_q < (1 << 31), 'Query COO nnz exceeds int32 CSR index capacity'
+        if nnz_q == 0 or K == 0:
+            Z_q = torch.zeros((N_q, K), dtype=torch.float32, device=device)
+        else:
+            rl = row_q.long()
+            cl = col_q.long()
+            # Lexicographically sort by (row, col) so cuSPARSE float64 SpMM is deterministic and zero-copy
+            key = rl * G_v + cl
+            if nnz_q > 1 and bool((key[1:] <= key[:-1]).any().item()):
+                ord_k = torch.argsort(key)
+                rl = rl[ord_k]
+                cl = cl[ord_k]
+                vq = val_eff_q[ord_k]
+            else:
+                vq = val_eff_q
+            ts64 = (_asinh_pearson_delta(vq, L_qs[rl] * p_glob[cl], inv_th) * w_g[cl]).double()
+            crow = torch.zeros(N_q + 1, dtype=torch.int32, device=device)
+            crow[1:] = torch.cumsum(torch.bincount(rl, minlength=N_q).to(torch.int32), dim=0, dtype=torch.int32)
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore", category=UserWarning)
+                S_q = torch.sparse_csr_tensor(crow, cl.to(torch.int32), ts64, size=(N_q, G_v), device=device)
+            Z_q = torch.matmul(S_q, Vd).float()
 
     alpha = math.sqrt(th_med) / _ASINH_SCALE
     U_Lq, V_b = _eval_zero_offset_factors(L_qs, p_glob * inv_th, _ASINH_SCALE, alpha)

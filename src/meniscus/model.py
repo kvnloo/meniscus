@@ -684,41 +684,74 @@ class Meniscus:
         mat_q = RowBlockMatrix(X_src, device=device, active_genes=self.active_genes_)
         n_act = mat_q.n_vars
 
+        def _estimate_per_cell_phi(mat_sub: RowBlockMatrix) -> torch.Tensor:
+            # Self-contained scale-invariant per-cell PCR amplification factor from low-expected-count NB Fano
+            # fixed-point: on genes with mu_eff = (L_i / phi_i) * p_glob_g <= 0.5,
+            # E[X^2] / E[X * (1 + mu_eff*(1 + 1/th))] = phi_i.
+            n_sub = mat_sub.n_obs
+            p_glob_ref = self.spec_state_["p_glob"].double()
+            th_ref = max(float(self.spec_state_["th_med"]), 1.0)
+            L_raw_sub = torch.zeros(n_sub, dtype=torch.float64, device=device)
+            for r0, r1, rl, cl, vl in mat_sub.iter_blocks():
+                if rl.numel() > 0:
+                    L_raw_sub.scatter_add_(0, rl.long() + r0, vl.double())
+            phi_c = torch.ones(n_sub, dtype=torch.float64, device=device)
+            for _ in range(5):
+                num_f = torch.zeros(n_sub, dtype=torch.float64, device=device)
+                den_f = torch.zeros(n_sub, dtype=torch.float64, device=device)
+                for r0, r1, rl, cl, vl in mat_sub.iter_blocks():
+                    if rl.numel() == 0:
+                        continue
+                    rg, cs, vd = rl.long() + r0, cl.long(), vl.double()
+                    mu_eff = (L_raw_sub[rg] / phi_c[rg]) * p_glob_ref[cs]
+                    mk = mu_eff <= 0.5
+                    if mk.any():
+                        r_m, v_m, mu_m = rg[mk], vd[mk], mu_eff[mk]
+                        num_f.scatter_add_(0, r_m, v_m * v_m)
+                        den_f.scatter_add_(0, r_m, v_m * (1.0 + mu_m * (1.0 + 1.0 / th_ref)))
+                phi_c = torch.where(den_f > 0.0, (num_f / den_f.clamp(min=1.0)).clamp(min=1.0), phi_c)
+            return phi_c.float()
+
         # Resolve per-cell PCR amplification factor phi_q so asinh-NB-Pearson projection matches fit() molecule scale:
-        #   1) Known sample/batch labels -> exact fitted phi_s_/phi_b_ (unseen labels estimated per unseen sample);
+        #   1) Known sample/batch labels -> fitted phi_s_/phi_b_ (unseen labels per sample; missing labels per cell);
         #   2) Single-sample reference (when unseen_batch=False) -> exact fitted phi_s_[0];
-        #   3) Unseen cohort or unlabeled multi-sample query -> estimate phi_q directly on query counts.
+        #   3) Unseen cohort or unlabeled multi-sample query -> per-cell phi_q on query counts.
         q_labels = None
         use_batch_map = False
-        if sample_idx is not None:
-            q_labels = np.asarray(sample_idx)
-        elif batch_idx is not None:
-            q_labels = np.asarray(batch_idx)
-            use_batch_map = True
-        elif is_ad:
-            if sample_key is not None:
-                if sample_key not in adata_q.obs.columns:
-                    raise KeyError(f"sample_key '{sample_key}' not found in adata.obs")
-                q_labels = np.asarray(adata_q.obs[sample_key])
-            elif batch_key is not None:
-                if batch_key not in adata_q.obs.columns:
-                    raise KeyError(f"batch_key '{batch_key}' not found in adata.obs")
-                q_labels = np.asarray(adata_q.obs[batch_key])
+        if not unseen_batch:
+            if sample_idx is not None:
+                q_labels = np.asarray(sample_idx)
+            elif batch_idx is not None:
+                q_labels = np.asarray(batch_idx)
                 use_batch_map = True
-            else:
-                eff_key = getattr(self, "sample_key_", None)
-                if eff_key is not None and eff_key in adata_q.obs.columns:
-                    q_labels = np.asarray(adata_q.obs[eff_key])
-        if q_labels is not None and (q_labels.ndim != 1 or q_labels.shape[0] != N_q):
-            raise ValueError(f"Label array must be 1-D of length {N_q}, got shape {q_labels.shape}")
+            elif is_ad:
+                if sample_key is not None:
+                    if sample_key not in adata_q.obs.columns:
+                        raise KeyError(f"sample_key '{sample_key}' not found in adata.obs")
+                    q_labels = np.asarray(adata_q.obs[sample_key])
+                elif batch_key is not None:
+                    if batch_key not in adata_q.obs.columns:
+                        raise KeyError(f"batch_key '{batch_key}' not found in adata.obs")
+                    q_labels = np.asarray(adata_q.obs[batch_key])
+                    use_batch_map = True
+                else:
+                    eff_key = getattr(self, "sample_key_", None)
+                    if eff_key is not None and eff_key in adata_q.obs.columns:
+                        q_labels = np.asarray(adata_q.obs[eff_key])
+            if q_labels is not None and (q_labels.ndim != 1 or q_labels.shape[0] != N_q):
+                raise ValueError(f"Label array must be 1-D of length {N_q}, got shape {q_labels.shape}")
 
-        lmap = (self.batch_label_map_ if use_batch_map else getattr(self, "sample_label_map_", None)) or {}
-        phi_ref = self.phi_b_ if use_batch_map else self.phi_s_
+        lmap = (getattr(self, "batch_label_map_", None) if use_batch_map else getattr(self, "sample_label_map_", None)) or {}
+        phi_ref = getattr(self, "phi_b_", None) if use_batch_map else getattr(self, "phi_s_", None)
         phi_q = torch.ones(N_q, dtype=torch.float32, device=device)
-        if q_labels is not None and not unseen_batch and len(lmap) > 0:
+        if q_labels is not None and not unseen_batch and len(lmap) > 0 and phi_ref is not None:
             str_lmap = {str(k): v for k, v in lmap.items()}
             unseen_mask = np.zeros(N_q, dtype=bool)
+            missing_mask = np.zeros(N_q, dtype=bool)
             for i_row, raw_lbl in enumerate(q_labels):
+                if raw_lbl is None or (isinstance(raw_lbl, (float, np.floating)) and math.isnan(float(raw_lbl))) or type(raw_lbl).__name__ == "NAType":
+                    missing_mask[i_row] = True
+                    continue
                 sid = lmap.get(raw_lbl)
                 if sid is None:
                     sid = str_lmap.get(str(raw_lbl))
@@ -735,38 +768,14 @@ class Meniscus:
                 mat_u = RowBlockMatrix(X_src, device=device, active_genes=self.active_genes_, row_order=u_idx[u_ord])
                 phi_u = estimate_batch_pcr_factor(mat_u, u_starts, n_u, n_act)
                 phi_q[torch.as_tensor(u_idx, dtype=torch.long, device=device)] = phi_u[torch.as_tensor(u_codes, dtype=torch.long, device=device)]
+            if np.any(missing_mask):
+                m_idx = np.flatnonzero(missing_mask)
+                mat_m = RowBlockMatrix(X_src, device=device, active_genes=self.active_genes_, row_order=m_idx)
+                phi_q[torch.as_tensor(m_idx, dtype=torch.long, device=device)] = _estimate_per_cell_phi(mat_m)
         elif not unseen_batch and len(self.phi_s_) == 1:
             phi_q.fill_(float(self.phi_s_[0]))
         else:
-            # Self-contained scale-invariant per-cell PCR amplification factor from low-expected-count NB Fano
-            # fixed-point (no sample labels, no reference-cell distance lookup; works identically on unseen held-out cells):
-            # on genes with mu_eff = (L_i / phi_i) * p_glob_g <= 0.5, E[X^2] / E[X * (1 + mu_eff*(1 + 1/th))] = phi_i.
-            p_glob_ref = self.spec_state_["p_glob"].double()
-            th_ref = max(float(self.spec_state_["th_med"]), 1.0)
-            L_raw_q = torch.zeros(N_q, dtype=torch.float64, device=device)
-            for r0, r1, rl, cl, vl in mat_q.iter_blocks():
-                if rl.numel() > 0:
-                    L_raw_q.scatter_add_(0, rl.long() + r0, vl.double())
-            phi_c = torch.ones(N_q, dtype=torch.float64, device=device)
-            for _ in range(5):
-                num_f = torch.zeros(N_q, dtype=torch.float64, device=device)
-                den_f = torch.zeros(N_q, dtype=torch.float64, device=device)
-                for r0, r1, rl, cl, vl in mat_q.iter_blocks():
-                    if rl.numel() == 0:
-                        continue
-                    rg = rl.long() + r0
-                    cs = cl.long()
-                    vd = vl.double()
-                    mu_eff = (L_raw_q[rg] / phi_c[rg]) * p_glob_ref[cs]
-                    mk = mu_eff <= 0.5
-                    if mk.any():
-                        r_m = rg[mk]
-                        v_m = vd[mk]
-                        mu_m = mu_eff[mk]
-                        num_f.scatter_add_(0, r_m, v_m * v_m)
-                        den_f.scatter_add_(0, r_m, v_m * (1.0 + mu_m * (1.0 + 1.0 / th_ref)))
-                phi_c = torch.where(den_f > 0.0, (num_f / den_f.clamp(min=1.0)).clamp(min=1.0), phi_c)
-            phi_q = phi_c.float()
+            phi_q = _estimate_per_cell_phi(mat_q)
 
         if self.K_star_ == 0:
             Z_q_np = np.empty((N_q, 0), dtype=np.float32)

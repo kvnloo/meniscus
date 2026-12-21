@@ -131,14 +131,14 @@ def test_lazy_empty_adata_slicing_coo_and_sanitization():
         _extract_aligned_empty_profile(ad_ref, SimpleNamespace(X=sp.csr_matrix(X_nan[:, ::-1]), var_names=emp_names[:G]))
 
 
+
 def test_row_block_matrix_subset_row_order_csr_and_backed(tmp_path):
-    """RowBlockMatrix with a strict subset row_order must set n_obs=len(row_order) on CSR and backed HDF5."""
+    """RowBlockMatrix handles strict subset and empty row_order on CSR/backed HDF5, and rejects boolean masks."""
     anndata = pytest.importorskip("anndata")
     from meniscus._matrix import RowBlockMatrix
 
-    rng = np.random.default_rng(17)
-    X = sp.csr_matrix(rng.poisson(1.5, size=(40, 16)).astype(np.float32))
-    subset = np.array([3, 7, 12, 25, 39], dtype=np.int64)
+    X = sp.csr_matrix(np.random.default_rng(17).poisson(1.5, size=(40, 16)).astype(np.float32))
+    subset, empty = np.array([3, 7, 12, 25, 39], dtype=np.int64), np.array([], dtype=np.int64)
     expected = X[subset].toarray()
 
     def _collect(mat: RowBlockMatrix) -> np.ndarray:
@@ -148,58 +148,68 @@ def test_row_block_matrix_subset_row_order_csr_and_backed(tmp_path):
             out[rl.numpy() + r0, cl.numpy()] = vl.numpy()
         return out
 
-    m_csr = RowBlockMatrix(X, device=torch.device("cpu"), row_order=subset)
-    assert m_csr.n_obs == len(subset)
-    np.testing.assert_allclose(_collect(m_csr), expected)
-
-    h5_path = tmp_path / "subset_backed.h5ad"
-    anndata.AnnData(X=X).write_h5ad(h5_path)
-    ad_bk = anndata.read_h5ad(h5_path, backed="r")
-    try:
-        m_bk = RowBlockMatrix(ad_bk.X, device=torch.device("cpu"), row_order=subset)
-        assert m_bk.n_obs == len(subset)
-        np.testing.assert_allclose(_collect(m_bk), expected)
-    finally:
-        ad_bk.file.close()
+    with pytest.raises(ValueError, match="boolean"):
+        RowBlockMatrix(X, device=torch.device("cpu"), row_order=np.zeros(40, dtype=bool))
+    for src in (X, None):
+        if src is None:
+            h5_path = tmp_path / "subset_backed.h5ad"
+            anndata.AnnData(X=X).write_h5ad(h5_path)
+            ad_bk = anndata.read_h5ad(h5_path, backed="r")
+            src = ad_bk.X
+        else:
+            ad_bk = None
+        try:
+            m_sub = RowBlockMatrix(src, device=torch.device("cpu"), row_order=subset)
+            assert m_sub.n_obs == len(subset)
+            np.testing.assert_allclose(_collect(m_sub), expected)
+            m_emp = RowBlockMatrix(src, device=torch.device("cpu"), row_order=empty)
+            assert m_emp.n_obs == 0 and list(m_emp.iter_blocks()) == []
+        finally:
+            if ad_bk is not None:
+                ad_bk.file.close()
 
 
 def test_transform_mixed_seen_unseen_multi_unseen_and_multiplexed_batch_labels(tmp_path):
-    """transform() handles mixed seen+unseen samples, per-sample unseen phi_q, multiplexed batch lookup, and validation."""
+    """transform() handles interleaved/missing unseen labels, truly multiplexed batches, and edge queries."""
     anndata = pytest.importorskip("anndata")
     import pandas as pd
 
     rng = np.random.default_rng(23)
-    N_s, G_act, G_zero = 180, 90, 10
+    N_s, G_act, G_zero = 120, 90, 10
     p = np.full((3, G_act), 1.0 / G_act)
     for t in range(3):
         p[t, t * 30 : (t + 1) * 30] *= 6.0
     p /= p.sum(axis=1, keepdims=True)
     types = np.repeat(np.arange(3), N_s // 3)
-    pad = sp.csr_matrix((N_s, G_zero), dtype=np.float32)
-    X_s0 = sp.hstack([sp.csr_matrix(rng.poisson(600.0 * p[types]).astype(np.float32)), pad], format="csr")
-    X_s1 = sp.hstack([sp.csr_matrix((rng.poisson(600.0 * p[types]) * 10.0).astype(np.float32)), pad], format="csr")
+    def _counts(n, scale=1.0):
+        return sp.hstack([sp.csr_matrix((rng.poisson(600.0 * p[types[:n]]) * scale).astype(np.float32)), sp.csr_matrix((n, G_zero), dtype=np.float32)], format="csr")
+
+    # Multiplexed B0 holds S0a (1x) + S0b (10x) so phi_b_[0] differs from both phi_s_[S0a] and phi_s_[S0b].
+    X_s0a, X_s0b, X_s1 = _counts(N_s, 1.0), _counts(N_s, 10.0), _counts(N_s, 1.0)
     m = Meniscus(device="cpu", seed=0)
-    m.fit_transform(sp.vstack([X_s0, X_s1], format="csr"), batch_idx=np.array(["B0"] * N_s + ["B1"] * N_s), sample_idx=np.array(["S0"] * N_s + ["S1"] * N_s))
-    assert m.K_star_ > 0
+    m.fit_transform(sp.vstack([X_s0a, X_s0b, X_s1], format="csr"), batch_idx=np.array(["B0"] * (2 * N_s) + ["B1"] * N_s), sample_idx=np.array(["S0a"] * N_s + ["S0b"] * N_s + ["S1"] * N_s))
+    assert m.K_star_ > 0 and not np.isclose(m.phi_b_[0], m.phi_s_[0], rtol=0.05) and not np.isclose(m.phi_b_[0], m.phi_s_[1], rtol=0.05)
 
-    pad30 = sp.csr_matrix((30, G_zero), dtype=np.float32)
-    X_na = sp.hstack([sp.csr_matrix(rng.poisson(600.0 * p[types[:30]]).astype(np.float32)), pad30], format="csr")
-    X_nb = sp.hstack([sp.csr_matrix((rng.poisson(600.0 * p[types[:30]]) * 12.0).astype(np.float32)), pad30], format="csr")
-    out_mix = m.transform(sp.vstack([X_s0[:30], X_na], format="csr"), sample_idx=np.array(["S0"] * 30 + ["NEW_A"] * 30))
-    np.testing.assert_allclose(out_mix["Z"][:30], m.transform(X_s0[:30], sample_idx=np.array(["S0"] * 30))["Z"], atol=1e-5)
-    np.testing.assert_allclose(out_mix["Z"][30:], m.transform(X_na, sample_idx=np.array(["NEW_A"] * 30))["Z"], atol=1e-5)
-
+    X_na, X_nb = _counts(30, 1.0), _counts(30, 12.0)
+    # Default v0.8.1 rate_log1p normalizes out phi_q directly; legacy asinh_pearson depends directly on phi_q.
     m.spec_state_["emb_mode"] = "asinh_pearson"
-    z_joint = m.transform(sp.vstack([X_na, X_nb], format="csr"), sample_idx=np.array(["NEW_A"] * 30 + ["NEW_B"] * 30))["Z"]
-    np.testing.assert_allclose(z_joint[:30], m.transform(X_na, sample_idx=np.array(["NEW_A"] * 30))["Z"], atol=1e-5)
-    np.testing.assert_allclose(z_joint[30:], m.transform(X_nb, sample_idx=np.array(["NEW_B"] * 30))["Z"], atol=1e-5)
+    X_cat = sp.vstack([X_s0a[:20], X_na, X_nb], format="csr")
+    lbl_cat = np.array(["S0a"] * 20 + ["NEW_A"] * 30 + ["NEW_B"] * 30)
+    z_ref = np.vstack([m.transform(X_s0a[:20], sample_idx=np.array(["S0a"] * 20))["Z"], m.transform(X_na, sample_idx=np.array(["NEW_A"] * 30))["Z"], m.transform(X_nb, sample_idx=np.array(["NEW_B"] * 30))["Z"]])
+    perm = rng.permutation(len(lbl_cat))
+    np.testing.assert_allclose(m.transform(X_cat[perm], sample_idx=lbl_cat[perm])["Z"], z_ref[perm], atol=1e-5)
 
-    X_sub = sp.vstack([X_s0[:20], X_s1[:20]], format="csr")
-    z_by_s = m.transform(X_sub, sample_idx=np.array(["S0"] * 20 + ["S1"] * 20))["Z"]
-    np.testing.assert_allclose(m.transform(X_sub, batch_idx=np.array(["B0"] * 20 + ["B1"] * 20))["Z"], z_by_s, atol=1e-5)
+    # Missing labels (None / NaN / pd.NA) fall back to per-cell phi_q (matching unlabeled query), never pooling together.
+    X_miss = sp.vstack([X_na[:10], X_nb[:10], X_na[10:20]], format="csr")
+    z_miss = m.transform(X_miss, sample_idx=np.array([None] * 10 + [np.nan] * 10 + [pd.NA] * 10, dtype=object))["Z"]
+    np.testing.assert_allclose(z_miss, m.transform(X_miss)["Z"], atol=1e-5)
+    assert not np.allclose(z_miss, m.transform(X_miss, sample_idx=np.array(["POOLED"] * 30))["Z"], atol=1e-2)
 
-    ad_q = anndata.AnnData(X=X_sub, obs=pd.DataFrame({"batch": ["B0"] * 20 + ["B1"] * 20, "sample": ["S0"] * 20 + ["NEW_B"] * 20}, index=[f"c{i}" for i in range(40)]))
-    np.testing.assert_allclose(m.transform(ad_q, batch_key="batch", copy=True).obsm["X_meniscus"], z_by_s, atol=1e-5)
+    # Multiplexed batch_idx/batch_key resolves phi_b_[0], distinct from both phi_s_[S0a] and phi_s_[S0b].
+    z_b0 = m.transform(X_s0a[:20], batch_idx=np.array(["B0"] * 20))["Z"]
+    assert not np.allclose(z_b0, m.transform(X_s0a[:20], sample_idx=np.array(["S0a"] * 20))["Z"], atol=1e-3)
+    ad_q = anndata.AnnData(X=sp.vstack([X_s0a[:20], X_nb[:20]], format="csr"), obs=pd.DataFrame({"batch": ["B0"] * 20 + ["B1"] * 20, "sample": ["S0a"] * 20 + ["NEW_B"] * 20}, index=[f"c{i}" for i in range(40)]))
+    np.testing.assert_allclose(m.transform(ad_q, batch_key="batch", copy=True).obsm["X_meniscus"][:20], z_b0, atol=1e-5)
     z_ad_mix = m.transform(ad_q, sample_key="sample", copy=True).obsm["X_meniscus"]
     h5_q = tmp_path / "query_mix.h5ad"
     ad_q.write_h5ad(h5_q)
@@ -209,9 +219,16 @@ def test_transform_mixed_seen_unseen_multi_unseen_and_multiplexed_batch_labels(t
     finally:
         ad_bk_q.file.close()
 
+    # Single-cell and all-zero unseen queries produce finite output; unseen_batch=True ignores label checks.
+    z_one = m.transform(X_na[:1], sample_idx=np.array(["SOLO"]))["Z"]
+    z_zero = m.transform(sp.csr_matrix((3, G_act + G_zero), dtype=np.float32), sample_idx=np.array(["ZERO"] * 3))["Z"]
+    assert np.isfinite(z_one).all() and np.isfinite(z_zero).all()
+    assert m.transform(ad_q, sample_key="missing_sample", unseen_batch=True, copy=True).obsm["X_meniscus"].shape == (40, m.K_star_)
+    assert m.transform(X_na[:5], sample_idx=np.array(["S0a"]), unseen_batch=True)["Z"].shape == (5, m.K_star_)
+
     with pytest.raises(KeyError, match="missing_sample"):
         m.transform(ad_q, sample_key="missing_sample")
     with pytest.raises(KeyError, match="missing_batch"):
         m.transform(ad_q, batch_key="missing_batch")
     with pytest.raises(ValueError, match="length 40"):
-        m.transform(X_sub, sample_idx=np.array(["S0"] * 5))
+        m.transform(ad_q.X, sample_idx=np.array(["S0a"] * 5))

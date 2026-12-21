@@ -83,11 +83,17 @@ class RowBlockMatrix:
         self.max_block_nnz = int(max_block_nnz)
         self.read_chunk_rows = int(read_chunk_rows)
         self.active_genes = active_genes
-        self.row_order = row_order
+        if row_order is not None:
+            ro_arr = np.asarray(row_order)
+            if ro_arr.dtype == np.bool_:
+                raise ValueError("row_order must contain integer row indices, not a boolean mask.")
+            self.row_order = ro_arr.astype(np.int64, copy=False)
+        else:
+            self.row_order = None
 
         self._is_csr = sp.isspmatrix_csr(source)
         self._source = source
-        self.n_obs = int(source.shape[0])
+        self.n_obs = int(len(self.row_order)) if self.row_order is not None else int(source.shape[0])
         if active_genes is not None:
             self._act_idx = np.flatnonzero(active_genes).astype(np.int64)
             self.n_vars = int(self._act_idx.size)
@@ -106,8 +112,8 @@ class RowBlockMatrix:
             self._indptr = source.indptr
             self._indices = source.indices
             self._data = source.data
-            if row_order is not None:
-                row_nnz = np.diff(self._indptr)[row_order]
+            if self.row_order is not None:
+                row_nnz = np.diff(self._indptr)[self.row_order]
             else:
                 row_nnz = np.diff(self._indptr)
             self.total_nnz = int(row_nnz.sum())

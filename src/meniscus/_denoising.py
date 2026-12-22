@@ -445,6 +445,7 @@ def denoise_adaptive_manifold_eb(
     B_sp, C_sp, d = _build_reversible_factors(P_1, L_safe, ambient_fraction=ambient_fraction)
     chunk_genes = max(16, min(4096, int(8_000_000 // max(N, 1))))
     use_gpu = (device.type == "cuda") and (B_sp.nnz < (1 << 31)) and (C_sp.nnz < (1 << 31))
+    all_nz = (nz_g.size == G_out)
     if use_gpu:
         B_t = _to_device_csr64(B_sp, device)
         C_t = _to_device_csr64(C_sp, device)
@@ -452,17 +453,31 @@ def denoise_adaptive_manifold_eb(
         phi_t = torch.as_tensor(phi_cell, dtype=torch.float64, device=device)[:, None]
         ones_row = torch.ones((1, N), dtype=torch.float64, device=device)
         for p0 in range(0, nz_g.size, chunk_genes):
-            g_sel = nz_g[p0 : p0 + chunk_genes]
-            Xg = torch.as_tensor(X_sub_csc[:, g_sel].toarray(), dtype=torch.float64, device=device)
-            KX = torch.matmul(B_t, torch.matmul(C_t, Xg)).clamp(min=0.0)
-            w_g = _solve_lomo_2src_weights_torch(Xg, KX, d_col_t, ones_row)
-            mu_eb[:, g_sel] = ((w_g[None, :] * KX + (1.0 - w_g[None, :]) * Xg) * phi_t).detach().cpu().numpy().astype(np.float32)
+            p1 = min(int(nz_g.size), p0 + chunk_genes)
+            if all_nz:
+                Xg = torch.as_tensor(X_sub_csc[:, p0:p1].toarray(), dtype=torch.float64, device=device)
+                KX = torch.matmul(B_t, torch.matmul(C_t, Xg)).clamp(min=0.0)
+                w_g = _solve_lomo_2src_weights_torch(Xg, KX, d_col_t, ones_row)
+                mu_eb[:, p0:p1] = ((w_g[None, :] * KX + (1.0 - w_g[None, :]) * Xg) * phi_t).detach().cpu().numpy().astype(np.float32)
+            else:
+                g_sel = nz_g[p0:p1]
+                Xg = torch.as_tensor(X_sub_csc[:, g_sel].toarray(), dtype=torch.float64, device=device)
+                KX = torch.matmul(B_t, torch.matmul(C_t, Xg)).clamp(min=0.0)
+                w_g = _solve_lomo_2src_weights_torch(Xg, KX, d_col_t, ones_row)
+                mu_eb[:, g_sel] = ((w_g[None, :] * KX + (1.0 - w_g[None, :]) * Xg) * phi_t).detach().cpu().numpy().astype(np.float32)
     else:
         d_col = d[:, None]
         for p0 in range(0, nz_g.size, chunk_genes):
-            g_sel = nz_g[p0 : p0 + chunk_genes]
-            Xg = X_sub_csc[:, g_sel].toarray().astype(np.float64)
-            KX = np.maximum(B_sp @ (C_sp @ Xg), 0.0)
-            w_g = _solve_lomo_2src_weights_numpy(Xg, KX, d_col)
-            mu_eb[:, g_sel] = ((w_g[None, :] * KX + (1.0 - w_g[None, :]) * Xg) * phi_cell[:, None]).astype(np.float32)
+            p1 = min(int(nz_g.size), p0 + chunk_genes)
+            if all_nz:
+                Xg = X_sub_csc[:, p0:p1].toarray().astype(np.float64)
+                KX = np.maximum(B_sp @ (C_sp @ Xg), 0.0)
+                w_g = _solve_lomo_2src_weights_numpy(Xg, KX, d_col)
+                mu_eb[:, p0:p1] = ((w_g[None, :] * KX + (1.0 - w_g[None, :]) * Xg) * phi_cell[:, None]).astype(np.float32)
+            else:
+                g_sel = nz_g[p0:p1]
+                Xg = X_sub_csc[:, g_sel].toarray().astype(np.float64)
+                KX = np.maximum(B_sp @ (C_sp @ Xg), 0.0)
+                w_g = _solve_lomo_2src_weights_numpy(Xg, KX, d_col)
+                mu_eb[:, g_sel] = ((w_g[None, :] * KX + (1.0 - w_g[None, :]) * Xg) * phi_cell[:, None]).astype(np.float32)
     return mu_eb

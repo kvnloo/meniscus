@@ -512,6 +512,7 @@ def decontaminate_ambient_spike_slab_streamed(
     }
 
 
+
 def decontaminate_ambient_spike_slab(
     row: torch.Tensor,
     col: torch.Tensor,
@@ -529,113 +530,43 @@ def decontaminate_ambient_spike_slab(
     phi_b: torch.Tensor | None = None,
     n_em: int = 6,
 ):
-    """Legacy COO entrypoint for direct unit-test compatibility (uses exact harmonic JSD null + float64 sums)."""
+    """Compatibility COO shim delegating directly to decontaminate_ambient_spike_slab_streamed."""
     device = val_eff.device
-    empty_sd_t = torch.as_tensor(empty_sd_frac, dtype=torch.float32, device=device) if empty_sd_frac is not None else None
-    N = L_eff.shape[0]
-    nnz = row.numel()
-    chunk = 16_000_000
-    has_empty = empty_profile is not None
-
-    p_bulk = torch.zeros((B, G), dtype=torch.float64, device=device)
-    L_actual = torch.zeros(N, dtype=torch.float64, device=device)
-    for s0 in range(0, nnz, chunk):
-        e0 = min(nnz, s0 + chunk)
-        r_s = row[s0:e0].long()
-        c_s = col[s0:e0].long()
-        v_s = val_eff[s0:e0].double()
-        p_bulk.view(-1).scatter_add_(0, batch_idx[r_s] * G + c_s, v_s)
-        L_actual.scatter_add_(0, r_s, v_s)
-    p_bulk_f = (p_bulk / p_bulk.sum(dim=1, keepdim=True).clamp(min=1.0)).float()
-
-    if has_empty:
-        ep = np.asarray(empty_profile, dtype=np.float64)
-        if ep.ndim == 1:
-            ep = np.broadcast_to(ep[None, :], (B, G)).copy()
-        ep = np.maximum(ep, 0.0)
-        p_emp_all = torch.as_tensor(
-            ep / np.maximum(ep.sum(axis=1, keepdims=True), 1e-12), dtype=torch.float32, device=device
-        )
-        p_emp_all = p_emp_all + 1e-10
-        p_emp_all = p_emp_all / p_emp_all.sum(dim=1, keepdim=True)
-        p_amb = p_emp_all.clone()
+    N = int(L_eff.shape[0])
+    r_np = row.detach().cpu().numpy().astype(np.int64, copy=False)
+    c_np = col.detach().cpu().numpy().astype(np.int64, copy=False)
+    v_np = val_eff.detach().cpu().numpy().astype(np.float32, copy=False)
+    b_np = batch_idx.detach().cpu().numpy().astype(np.int64, copy=False)
+    ord_np = np.argsort(b_np, kind="stable")
+    inv_ord = np.empty(N, dtype=np.int64)
+    inv_ord[ord_np] = np.arange(N, dtype=np.int64)
+    b_cnt = np.bincount(b_np, minlength=B)
+    g_starts = np.zeros(B + 1, dtype=np.int64)
+    np.cumsum(b_cnt, out=g_starts[1:])
+    ord_t = torch.as_tensor(ord_np, dtype=torch.long, device=device)
+    X_ord = sp.coo_matrix((v_np, (inv_ord[r_np], c_np)), shape=(N, G), dtype=np.float32).tocsr()
+    mat = RowBlockMatrix(X_ord, device=device)
+    phi_ones = torch.ones(N, dtype=torch.float32, device=device)
+    res = decontaminate_ambient_spike_slab_streamed(
+        mat, phi_ones, state_idx[ord_t], singlet_w[ord_t], g_starts, L_eff[ord_t], theta_g,
+        M, B, G, G, np.arange(G, dtype=np.int64),
+        empty_profile=empty_profile, empty_sd_frac=empty_sd_frac, n_em=n_em, materialize_clean=True,
+    )
+    Xc = res["X_clean"]
+    if r_np.size > 0:
+        x_clean_vals = np.asarray(Xc[inv_ord[r_np], c_np], dtype=np.float32).ravel()
     else:
-        p_emp_all = None
-        p_amb = p_bulk_f + 1e-10
-        p_amb = p_amb / p_amb.sum(dim=1, keepdim=True)
-
-    lin_idx, M_lin = merge_states_by_chi2_jsd(row, col, val_eff, state_idx, torch.ones_like(singlet_w), M, G)
-    a = torch.zeros(N, dtype=torch.float32, device=device)
-    s = L_eff.clone().clamp(min=1.0)
-    x_cell_nz = val_eff.clone()
-
-    for b in range(B):
-        idx_b = torch.nonzero(batch_idx == b, as_tuple=False).squeeze(-1)
-        if idx_b.numel() == 0:
-            continue
-        cb = lin_idx[idx_b]
-        wb = singlet_w[idx_b].clamp(min=1e-4)
-        Lb = L_eff[idx_b]
-        phi_val = float(phi_b[b].item()) if phi_b is not None else 1.0
-
-        N_bc = torch.zeros(M_lin, dtype=torch.float32, device=device)
-        N_bc.scatter_add_(0, cb, wb)
-        L_bc = torch.zeros(M_lin, dtype=torch.float32, device=device)
-        L_bc.scatter_add_(0, cb, wb * Lb)
-        Y_cg = torch.zeros((M_lin, G), dtype=torch.float64, device=device)
-        D_cg = torch.zeros((M_lin, G), dtype=torch.float64, device=device)
-        for s0 in range(0, nnz, chunk):
-            e0 = min(nnz, s0 + chunk)
-            r_s = row[s0:e0].long()
-            mb = (batch_idx[r_s] == b)
-            if not mb.any():
-                continue
-            r_b = r_s[mb]
-            c_b = col[s0:e0][mb].long()
-            sw_b = singlet_w[r_b].double()
-            flat = lin_idx[r_b] * G + c_b
-            ve_b = val_eff[s0:e0][mb].double()
-            Y_cg.view(-1).scatter_add_(0, flat, ve_b * sw_b)
-            D_cg.view(-1).scatter_add_(0, flat, (ve_b >= 0.5).double() * sw_b)
-
-        p_emp_s = p_emp_all[b] if p_emp_all is not None else None
-        p_amb_b, q_sil, a_bar_c, P_slab_cg = _solve_sample_ambient_em(
-            Y_cg, D_cg, N_bc, L_bc, p_amb[b], p_emp_s, theta_g, phi_val, n_em
-        )
-        p_amb[b] = p_amb_b
-
-        obs_sil_glob = torch.zeros(N, dtype=torch.float32, device=device)
-        for s0 in range(0, nnz, chunk):
-            e0 = min(nnz, s0 + chunk)
-            r_s = row[s0:e0].long()
-            mb = (batch_idx[r_s] == b)
-            if not mb.any():
-                continue
-            r_b = r_s[mb]
-            c_b = col[s0:e0][mb].long()
-            obs_sil_glob.scatter_add_(0, r_b, val_eff[s0:e0][mb] * q_sil[lin_idx[r_b], c_b])
-        obs_sil_b = obs_sil_glob[idx_b]
-        mass_sil_i = (q_sil * p_amb_b[None, :]).sum(dim=1)[cb]
-
-        a_b, s_b = _solve_cell_ambient_map(obs_sil_b, mass_sil_i, cb, wb, Lb, L_actual[idx_b].float(), N_bc, a_bar_c, M_lin)
-        a[idx_b] = a_b
-        s[idx_b] = s_b
-
-        pen_c = torch.log(N_bc.clamp(min=1.0) * float(max(G, 2)))
-        p_soup_hi_b = p_amb_b if empty_sd_t is None else (p_amb_b + empty_sd_t).clamp(max=1.0)
-        for s0 in range(0, nnz, chunk):
-            e0 = min(nnz, s0 + chunk)
-            r_s = row[s0:e0].long()
-            mb = (batch_idx[r_s] == b)
-            if not mb.any():
-                continue
-            r_b = r_s[mb]
-            c_b = col[s0:e0][mb].long()
-            lb_c = lin_idx[r_b]
-            ve_b = val_eff[s0:e0][mb]
-            mu_e = s[r_b] * P_slab_cg[lb_c, c_b]
-            mu_a = a[r_b] * p_amb_b[c_b]
-            frac = _posterior_clean_fraction(ve_b, mu_e, mu_a, q_sil[lb_c, c_b], torch.ones_like(ve_b), pen_c[lb_c], mu_soup_max=L_eff[r_b] * p_soup_hi_b[c_b])
-            x_cell_nz[s0:e0][mb] = ve_b * frac
-
-    return {"x_cell_nz": x_cell_nz, "a": a, "s": s, "p_amb": p_amb, "M_lin": M_lin}
+        x_clean_vals = np.zeros(0, dtype=np.float32)
+    inv_t = torch.as_tensor(inv_ord, dtype=torch.long, device=device)
+    p_amb_out = res["p_amb"].clone()
+    if empty_profile is None and G > 0:
+        for b_i in range(B):
+            if int(b_cnt[b_i]) == 0 and float(p_amb_out[b_i].sum().item()) <= 0.0:
+                p_amb_out[b_i].fill_(1.0 / float(G))
+    return {
+        "x_cell_nz": torch.as_tensor(x_clean_vals, dtype=torch.float32, device=device),
+        "a": res["a"][inv_t],
+        "s": res["s"][inv_t],
+        "p_amb": p_amb_out,
+        "M_lin": res["M_lin"],
+    }

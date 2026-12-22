@@ -10,20 +10,20 @@ https://github.com/user-attachments/assets/2ae559bc-5c40-446b-aaaa-2be35377599a
 
 Meniscus replaces the four-tool single-cell preprocessing chain — ambient RNA removal, doublet detection, normalization plus HVG-PCA, and batch integration or denoising — with one Negative Binomial count-physics model.
 
-Built on row-block streamed sparse shards (under 2^31 nonzeros per shard, with backed AnnData support), v0.8.2 fits 1,059,210 real-density 10x cells (2.234B nonzeros, 23,036 active genes) in 554.8 s at 4 threads (16.70 GiB VRAM, 56.37 GiB unsorted peak RSS) or 763.3 s presorted at 2 threads (31.39 GiB RSS, vs 805.7 s / 31.38 GiB in paired v0.8.1) on an NVIDIA H100 GPU.
+Built on row-block streamed sparse shards (under 2^31 nonzeros per shard, with backed AnnData support), v0.8.3 fits 1,059,210 real-density 10x cells (2.234B nonzeros, 23,036 active genes) in 818.1 s unsorted on a paired H100 host (vs 855.6 s in paired v0.8.2; 16.70 GiB alloc VRAM, 56.36 GiB RSS; 554.8 s in an earlier v0.8.2 host run) or 735.8 s presorted at 4 threads (31.76 GiB RSS vs 822.8 s / 31.39 GiB at 4 threads in v0.8.2).
 
-Across 7 original multi-batch atlases, Meniscus v0.8.2 preserves v0.8.1's 0.7620 All-7 mean scIB (0.7964 on 4 clean integer atlases) and reaches 0.6996 across 9 independent open multi-batch cohorts (0.7275 on 7 clean integer cohorts).
+Across 7 original multi-batch atlases, Meniscus v0.8.3 preserves v0.8.1's 0.7620 All-7 mean scIB (0.7964 on 4 clean integer atlases) and reaches 0.6996 across 9 independent open multi-batch cohorts (0.7275 on 7 clean integer cohorts).
 
 <p align="center">
   <img src="figures/fig1_architecture_and_scaling.png" alt="Meniscus Architecture and Scaling" width="100%">
 </p>
 
-## What Is New in v0.8.2
+## What Is New in v0.8.3
 
-- **Faster 1k-cell full-transcriptome `denoise()` & lower high-N VRAM:** Packing nonzero genes (`nz_only`) with an 8M working-buffer cap speeds up 1,046-cell 112,137-gene `hgmm_1k_v3` `denoise()` 4.04x–5.0x (4.91 to 1.10 s on PyTorch 2.8; 4.61 to 0.92 s on PyTorch 2.16) and cuts VRAM at >= 40k cells (1.32 to 1.05 GiB at 40k; 3.37 to 1.09 GiB at 105k), while dense all-expressed calls at 105k–210k cells run 0.6x (see Known Issues).
-- **Clean-molecule Fisher weighting in `denoise()`:** Weighting reversible co-neighbor columns by `L_j * (1 - rho_j)` preserves exact column-mass conservation and cuts `hgmm_1k_v3` pure-mouse >5% human tail from 15/532 (p99 12.276%) to 10/532 (p99 7.754%) raw and 4/532 (4.222%) to 3/532 (2.738%) on `meniscus_clean`, without changing `Z` or `K_raw`.
-- **AnnData row-order-safe `save()/load()` + `denoise()`:** For `AnnData`, `denoise()` reads `obs['meniscus_ambient_fraction']` directly (4.5e-9 unfiltered, 2.3e-5–4.9e-5 on 17k genes). For fit-order CSR and `backed='r'`, a 4,096-row chunked `blake2b` fingerprint matches `load().denoise()` to <= 6.6e-9 without a full-matrix float64 RSS spike (+54.15 MiB at 100k; 56.37 GiB at 1.06M).
-- **Community PR #8 (`@kvnloo`) & stability hardening:** Fixes subset `RowBlockMatrix.n_obs`, per-unseen-sample `phi_q`, and multiplexed batch-only lookup in `transform()`; promotes IVF centroid accumulation to float64 and guards single-chunk CSR slicing (`sp.issparse`); leaves `_ambient.py`, `_spectral.py`, and `_alignment.py` byte-identical to v0.8.1 (0 warnings, 5/6 doublet datasets 0 flips on PyTorch 2.8).
+- **Contiguous-slice dense `denoise()` speedup (all-expressed):** When every output gene is expressed, contiguous CSC slicing recovers v0.8.1 speed (1.20x–1.94x vs v0.8.2; 40k x 12k: 14.04 to 11.36 s PT2.8 H100 [+28.57 MiB RSS], 9.43 to 4.87 s PT2.16; 105k: 17.48 s; 210k: 37.64 s). Inputs with any unexpressed gene use the indexed path (unchanged from v0.8.2; 11.85 to 11.72 s isolated, 11.70 to 12.10 s alternating).
+- **Matching data/null SVD solver for `N > G > 15,000`:** Aligns the parallel-analysis null solver with the data Krylov path whenever `N > G >= 4` (including large matrices where `n_null = 15,000 < G`), leaving `_alignment.py`, `_doublet.py`, and `_matrix.py` byte-identical to v0.8.2 (`tms_aging_muscle_ss2` `max |dZ| = 0.0`, scIB 0.7627).
+- **Explicit robustness warnings & `X_clean` fingerprinting:** Emits clear `UserWarning`s when `empty_adata` has no barcodes below `u_max` (sparse, dense, or backed), when `empty_adata` is passed with non-AnnData input, or when raw-matrix `denoise()` mismatches fit row order while `Z is None`. Also persists `fit_clean_fp` in `save()/load()` so fit-order `denoise(out['X_clean'])` emits 0 warnings.
+- **Dead-code removal (-112 net lines in `src/`):** Replaces legacy COO duplicate bodies in `_ambient.py` and `_spectral.py` with thin delegation shims matching the streamed paths to <= 1e-6 (including empty-batch uniform fallback) and removes unused helpers (`csr_to_coo_tensors`, legacy COO PCR branch, and dead `recenter_cohort` branches).
 
 ### Two-Space Architecture: Homoskedastic SNR Detection vs Depth-Invariant Rate Embedding
 
@@ -33,7 +33,7 @@ Since v0.8.1, Meniscus decouples these two roles with zero dataset switches. Hom
 
 Whenever `K_raw > 0`, Meniscus computes the exported cell embedding `X_meniscus` (`Z_rate`) on globally centered `log1p(X_eff * L_ref / L_eff)` (pseudo-count 1 at `L_ref = median(L_eff)`, inventoried below) weighted by the same gene weights, with exact `Z_rate = mv(V_k)` projection (0.0000% Smart-seq2 `transform()` drift).
 
-### Core Highlights (v0.8.1–v0.8.2)
+### Core Highlights (v0.8.1–v0.8.3)
 
 - **Structured 3x-thinning depth invariance:** On Kang 2018 PBMC control cells (12,315 x 15,706, 8 donors, half thinned 3x), kNN-15 same-condition mixing stays at 0.5827 (vs 0.8590 in v0.8.0), linear-probe AUROC at 0.5856 (vs 0.9468), and norm ratio B/A at 0.8834 (downstream Fulcrum 0.9.0 false DA 0.03%/0.38% and 0/0 state shifts).
 - **Reversible co-neighbor 2-source LOMO denoiser (`denoise()`):** Runs a smooth per-gene leave-one-molecule-out `(K, own)` weight solve on an adaptive kNN graph (`k = max(min(15, N-1), min(50, 0.35*sqrt(N)))`, bandwidth rank `max(4, k//3)`), with 0.0 disjoint leakage, `w_0 = 0`, and bounded-memory streaming `axis='cells'`.
@@ -84,11 +84,11 @@ For SciPy CSR inputs (`out = model.fit_transform(X_csr, batch_idx=batches)`), th
 
 ## Benchmarks
 
-Open-tier benchmarks (Tables 1, 2A, PyTorch 2.8 rows of Table 5) ran paired in fresh OS subprocesses on NVIDIA H200 (ambient, doublet, MCV, null, `hgmm_1k`, Kang 3x, 40k streaming) and H100 (scIB, 100k PBMC) GPUs with PyTorch 2.8.0+cu128 and `scib-metrics` 0.6.3 (0 unexpected warnings; the 2 fractional scIB cohorts emit the expected non-integer `UserWarning`).
+Open-tier benchmarks (Tables 1, 2A, and Table 5) ran paired in fresh OS subprocesses on NVIDIA H200 (ambient, doublet, MCV, null, `hgmm_1k`, Kang 3x, 40k streaming) and H100 (scIB, 100k PBMC, 40k dense, and 2 PyTorch 2.8 repeatability rows) GPUs with PyTorch 2.8.0+cu128 and `scib-metrics` 0.6.3 (0 unexpected warnings; the 2 fractional scIB cohorts emit the expected non-integer `UserWarning`).
 
-Table 1B reports the paired blind held-out evaluation of v0.8.1 on H100 (v0.8.2 leaves `_ambient.py`, `_spectral.py`, and `_alignment.py` byte-identical and makes no new sealed-tier claim).
+Table 1B reports the paired blind held-out evaluation of v0.8.1 on H100 (v0.8.2 and v0.8.3 preserve 2 of 4 sealed slots, leave `_alignment.py`, `_doublet.py`, and `_ambient.py` math untouched, and make no new sealed-tier claim).
 
-Original 7-atlas, 16-dataset Xi & Li (2x paired on shipped wheels), repeatability, and 1.06M scale benchmarks were measured on an NVIDIA H100 80 GB GPU with PyTorch 2.16.0+cu132. Embedded figures show the earlier v0.5.0 plates (which carry legacy "Held-out" panel labels); current v0.8.2 numbers and split disclosures appear below.
+Original 7-atlas, 16-dataset Xi & Li (2x paired on shipped wheels), repeatability, and 1.06M scale benchmarks were measured on an NVIDIA H100 80 GB GPU with PyTorch 2.16.0+cu132. Embedded figures show the earlier v0.5.0 plates (which carry legacy "Held-out" panel labels); current v0.8.2/v0.8.3 numbers and split disclosures appear below.
 
 ### 1. Independent Open-Tier Benchmarks (PyTorch 2.8.0+cu128)
 
@@ -110,7 +110,7 @@ Original 7-atlas, 16-dataset Xi & Li (2x paired on shipped wheels), repeatabilit
 
 ### 1B. Independent Blind Held-Out Aggregates (v0.8.1 Evaluated; PyTorch 2.8.0+cu128)
 
-Evaluated paired on v0.8.1 vs v0.8.0 on untouched held-out cohorts (26/26 runs monitored, 0 warnings; aggregate metrics only, private dataset identities withheld). v0.8.2 did not consume a new sealed slot and claims no additional sealed-tier gain.
+Evaluated paired on v0.8.1 vs v0.8.0 on untouched held-out cohorts (26/26 runs monitored, 0 warnings; aggregate metrics only, private dataset identities withheld). Neither v0.8.2 nor v0.8.3 consumed a new sealed slot, and neither claims an additional sealed-tier gain.
 
 | Sealed Track (Aggregate) | Best Incumbent | v0.8.0 (paired) | v0.8.1 Result (held-out baseline) |
 |---|---:|---:|---:|
@@ -198,24 +198,26 @@ Cleaned count matrices on the shipped v0.8.2 wheel agree with v0.8.1 to <= 1.1e-
 
 ### 5. Null Calibration (All 5 Mandatory Classes), Repeatability & Runtime Scaling
 
-| Check / Stress Test | v0.8.1 | v0.8.2 Result |
+Rows marked *(carried v0.8.2)* were measured on v0.8.2 builds with unchanged modules (`_alignment.py`, `_doublet.py`, `_ambient.py` math, `_matrix.py`); unmarked rows were re-measured directly on v0.8.3.
+
+| Check / Stress Test | Prior (v0.8.1 / v0.8.2) | v0.8.3 / Carried v0.8.2 |
 |---|---:|---:|
 | Class 1 depth nulls: pbmc5p Poisson / depth_ramp_10x / nb25 / nb40 (K_raw > 0) | 0 / 0 / 0 / 0 | **0 / 0 / 0 / 0** (0 false dbl) |
-| Class 1 open-tier multitype_pbmc5p_thin5x Spearman r | +0.4213 | **+0.4213** |
-| Class 2 col-shuffle 10x_pbmc_5p_v2 (kNN-15 / flips) | 1.0000 / 11 | **1.0000 / 11** |
-| Class 2 row-shuffle 10x_pbmc_5p_v2 (kNN-15 / flips) | 1.0000 / 14 | **1.0000 / 14** |
-| Class 3 5-seed 10x_pbmc_5p_v2 (min kNN-15 / union flips) | 1.0000 / 4.66% | **1.0000 / 4.66%** |
-| Class 3 HMEC-rep-MULTI 5-seed union flips (PyTorch 2.8) | 17.13% | **17.16%** |
-| Class 4 batch role-swap max abs delta prob (open null4) | 0.0000 | **0.0000** |
+| Class 1 open-tier multitype_pbmc5p_thin5x Spearman r *(carried v0.8.2)* | +0.4213 | **+0.4213** |
+| Class 2 col-shuffle 10x_pbmc_5p_v2 (kNN-15 / flips) *(carried v0.8.2)* | 1.0000 / 11 | **1.0000 / 11** |
+| Class 2 row-shuffle 10x_pbmc_5p_v2 (kNN-15 / flips) *(carried v0.8.2)* | 1.0000 / 14 | **1.0000 / 14** |
+| Class 3 5-seed 10x_pbmc_5p_v2 (min kNN-15 / union flips) *(carried v0.8.2)* | 1.0000 / 4.66% | **1.0000 / 4.66%** |
+| Class 3 HMEC-rep-MULTI 5-seed union flips (PyTorch 2.8) *(carried v0.8.2)* | 17.16% (v0.8.2) | **17.16%** |
+| Class 4 batch role-swap max abs delta prob (open null4) *(carried v0.8.2)* | 0.0000 | **0.0000** |
 | Class 5 structureless 17k-gene 5k / 20k / 60k (K_raw / false dbl via K_star=0 switch) | 0 / 0 / 0 (0 dbl) | **0 / 0 / 0** (0 false dbl) |
-| 4x same-seed PyTorch 2.8.0+cu128 paired (sc3_dbl / hto_dbl / pbmc_5p flips, 0 warn) | 0.00% / 0.00% / 0 | **0.00% / 0.00% / 0** (5/6 zero-flip) |
-| Same-seed PyTorch 2.16 (8x sc3 / 4x hto / 4x pbmc_5p s0 & s4) | 0.00% / 0.55% / 0.00% | **0.00% / 0.55% / 0.00% / 0.00%** |
-| Weak-signal controls: 20t 3x pur15 / 30t 4x pur15 / 300g 10t | 0.387 / 0.559 / 1.000 | **0.387 / 0.559 / 1.000** (72 / 14 dbl) |
-| load().denoise() rel L2 (AnnData / CSR / backed='r') & adata[perm] rel Frob | — | **1.24e-9 / 1.17e-9 / 5.68e-9; 1.52e-9** |
-| 40k x 12k denoise_iter(axis='cells') VRAM & dense wall (PyTorch 2.8) | 1.32 GiB / 6.57s | **1.05 GiB / 11.68s** (-275.6 MiB VRAM) |
-| Smart-seq2 transform drift / save-load max diff | 0.0000% / 0.0 | **0.0000% / 0.0** |
-| Scale PyTorch 2.8: 100k tiled PBMC wall, VRAM, RSS / parse_10x_organoid wall & VRAM | 99.04s 6.96 GiB 11.15 GiB / 50.9s 11.59 GiB | **99.12s 6.96 GiB 11.21 GiB / 46.5s 11.59 GiB** |
-| Scale PyTorch 2.16: 100k paired PBMC (10x) / 1.06M unsorted (4t) & presorted (2t paired) | 66.3s 13.78 GiB 9.75 GiB / 538.1s 56.37 GiB; 805.7s 31.38 GiB | **68.3s 13.78 GiB 9.75 GiB / 554.8s 16.70 GiB 56.37 GiB / 763.3s 31.39 GiB** |
+| 4x same-seed PyTorch 2.8.0+cu128 paired (sc3 / hto / pbmc_5p) *(carried v0.8.2)* | 0.00% / 0.00% / 0 | **0.00% / 0.00% / 0** (5/6 zero-flip) |
+| Same-seed PyTorch 2.16 (sc3 [4-8x] / hto [4x] / pbmc_5p s0 & s4) | 0.00%–1.96% / 0.55% / 0.00% (v0.8.2) | **0.00%–1.96% / 0.00%–0.55% / 0.00% / 0.00%** |
+| Weak-signal controls: 20t 3x / 30t 4x / 300g 10t *(carried v0.8.2)* | 0.387 / 0.559 / 1.000 | **0.387 / 0.559 / 1.000** (72 / 14 dbl) |
+| load().denoise() rel L2 (AnnData / CSR / backed='r') & adata[perm] *(carried v0.8.2)* | — | **1.24e-9 / 1.17e-9 / 5.68e-9; 1.52e-9** |
+| 40k x 12k denoise() all-expressed wall & VRAM (PT2.8 H100 / PT2.16 H100) | 14.04s 1.05 GiB / 9.43s 1.01 GiB (v0.8.2) | **11.36s 1.05 GiB / 4.87s 1.01 GiB; 1500z 11.72s** (-4.07 MiB RSS) |
+| Smart-seq2 transform drift / save-load max diff *(carried v0.8.2)* | 0.0000% / 0.0 | **0.0000% / 0.0** |
+| Scale PyTorch 2.8 H100: 100k 10-batch PBMC (wall, alloc, RSS, resv) / parse *(carried)* | 101.25s 6.96 GiB 11.12 GiB 15.06 GiB / 46.5s 11.59 GiB (v0.8.2) | **101.66s 6.95 GiB 11.05 GiB / 46.5s 11.59 GiB; resv 17.45 GiB** |
+| Scale PyTorch 2.16 H100: 100k *(carried)* / 1.06M unsorted (4t paired) & presorted (4t) | 68.3s 13.78 GiB 9.75 GiB / 855.6s 56.37 GiB / 822.8s 31.39 GiB (v0.8.2) | **68.3s 13.78 GiB 9.75 GiB / 818.1s 16.70 GiB 56.36 GiB / 735.8s 31.76 GiB** |
 
 <p align="center">
   <img src="figures/fig3_integration_and_denoising.png" alt="Meniscus Integration, Denoising, and Safety Invariants" width="100%">
@@ -225,15 +227,15 @@ Cleaned count matrices on the shipped v0.8.2 wheel agree with v0.8.1 to <= 1.1e-
 
 - **Cross-species tail in `denoise()` (`hgmm_1k_v3`, both directions):** Clean-molecule weighting cuts pure-mouse >5% human share from 15/532 (p99 12.276%) to 10/532 (p99 7.754%) raw and 4/532 (4.222%) to 3/532 (2.738%) on `meniscus_clean`, while pure-human stays 1/491 raw (p99 1.762%) and 0/491 clean (0.468%); filter doublets and ambient counts before `denoise()`.
 - **Denoiser MCV trade (all 4 metrics):** On 8 open MCV splits, `L_j * (1 - rho_j)` weighting is 4 better / 4 worse on Poisson deviance (mean +0.000135; `pbmc_5p` improves, `neuron_10k` worsens), worse on 6/8 sqrt-MSE (mean +0.00045), lower on 8/8 per-cell Pearson r (largest drop 0.00035), and lower on 6/8 per-gene r (largest drop 0.00124); no accuracy gain is claimed.
-- **Denoiser speed & VRAM scaling across N and gene density:** `denoise()` speeds up 4.04x–5.0x on 1k-cell 112k-gene `hgmm_1k_v3` and 1.0x–1.3x on 10k–105k full-transcriptome PBMC, while dense calls with nearly all 12k requested genes expressed run 0.6x (19.4 to 32.1 s at 105k; 40.4 to 64.2 s at 210k; 6.57 to 11.68 s at 40k, from indexed column writes rather than the 8M cap).
+- **Denoiser speed & gene-density scope:** Contiguous slicing recovers v0.8.1 speed when all genes are expressed (40k x 12k: 5.29 s vs 5.36 s v0.8.1 / 10.25 s v0.8.2; PT2.8 H100 14.04 to 11.36 s, +28.57 MiB RSS; 105k 17.48 s; 210k 37.64 s). Even 1 unexpressed gene falls back to the indexed path (9.69 s vs 5.46 s v0.8.1; 1,500z PT2.8: 11.72 s isolated, 11.70 to 12.10 s alternating); `hgmm_1k_v3` stays ~1.0 s.
 - **Denoiser low-N vs high-N VRAM:** Peak `denoise()` VRAM rises under 1 GiB at <= 10k cells (50 to 483 MiB at 1k; 336 to 934 MiB at 10k) and drops sharply at >= 40k cells (1.32 to 1.05 GiB at 40k; 3.37 to 1.09 GiB at 105k).
-- **Raw-CSR row order, `Z` override, & `meniscus_clean`:** `denoise()` is row-order-safe for `AnnData` (4.5e-9 unfiltered, 2.3e-5–4.9e-5 on 17k filtered genes); raw CSR without `Z` must stay in fit order (`X[perm]` mispairs against fit-order `Z_ref_`, ~6.5% error, unchanged from v0.8.1). `ambient_fraction=None` or explicit `Z` uses `L_j` alone (0.35%–0.79% vs v0.8.1); `layer='meniscus_clean'` discounts `(1 - rho_j)` twice (5.5e-4 rel diff).
-- **Doublet repeatability, `spleen` jitter, & `stoeckius_cbmc_8k`:** Paired PyTorch 2.8 gives 0 flips on 5/6 sets (v0.8.1: 4/6) and 0/1080 on bare H200 `hto_dbl`. On PyTorch 2.16, `hto` (0.55%), `mkidney` (2.02%), `HMEC` (2.00%), `hm-6k` (1.83%), and `spleen` (up to 8.4 |dZ|) show CUDA jitter (CPU bit-exact on same ISA); `stoeckius_cbmc_8k` holds 0.2107/0.0841; no repeatability gain claimed for float64 centroids.
+- **Raw-CSR row order, `Z` override, & `X_clean`:** `AnnData` `denoise()` is row-order-safe (4.5e-9 unfiltered, 2.3e-5–4.9e-5 on 17k genes). Raw CSR without `Z` must stay in fit order: `X[perm]` mispairs against fit-order `Z_ref_` (7.9% error `pbmc_5p`, 4.3% `heart_10k`, vs 0.17%/0.43% with `Z`) and now warns. Fit-order `out['X_clean']` matches `fit_clean_fp` (0 warnings; discounts `(1 - rho_j)` twice like `meniscus_clean`).
+- **Doublet repeatability, `spleen` jitter, & `stoeckius_cbmc_8k`:** Paired PyTorch 2.8 gives 0 flips on 5/6 sets and 0/1080 on bare H200 `hto_dbl`. On PyTorch 2.16, `sc3` (0.00%–1.96%: 12/611 in 1/8 v0.8.2 & 1/4 RC2, 0/8 final), `hto` (0.00%–0.55%), `mkidney` (2.02%), `HMEC` (2.00%), `hm-6k` (1.83%), and `spleen` (8.4 |dZ|) show CUDA jitter (CPU bit-exact); `stoeckius_cbmc_8k` holds 0.2107/0.0841.
 - **5x thinning, weak mixtures, & Kang 3x range:** 5x-thinned `pbmc_5p` keeps Spearman r = +0.4213. Weak 20-type 3x / 30-type 4x mixtures score 0.387 / 0.559 15-NN purity (72 / 14 false doublets). Across 14 Kang 3x configs, `knn15_same` spans 0.5809–0.5972, AUROC 0.5840–0.6242, and B/A 0.842–0.889.
 - **Nulls & non-raw inputs:** On `NB(theta=3)` 17k nulls, `K_raw = 0` and 0 doublets hold while `gene_significance > 0.5` is 3.7–4.0% (100% on uniform-Dirichlet(0.5)). Non-integer and binary 0/1 inputs emit `UserWarning` (past row 32,768 on `backed='r'`) and extract `K_star = 1..4` depth factors; on 5k/20k/60k nulls, `K_star == 0` short-circuits before doublet/ambient/IVF.
-- **Host RSS scaling:** Chunked fingerprinting adds +54.15 MiB (+0.47%) peak host RSS at 100k PBMC (PyTorch 2.8); 1.06M `VmHWM` is 56.37 GiB unsorted (554.8 s at 4t; 851.9 s at 2t) and 31.39 GiB presorted (763.3 s at 2t vs 805.7 s paired v0.8.1; 822.8 s at 4t).
+- **Matching null SVD solver (`N > G > 15,000`) & reserved VRAM:** On 100k 10-batch PBMC (`N = 105,480 > G = 17,031`), matching Krylov shifts `K` 61 to 59 (3.86%–4.03% doublet shifts, max `|d_amb|` 0.79 vs 0.16 repeat) and raises PyTorch `max_memory_reserved` 15.06 to 17.45 GiB (1.06M: 29.02 to 31.50 GiB) while peak allocated VRAM drops (-4.68 MiB) and wall holds (101.25 to 101.66 s; 1.06M 855.6 to 818.1 s).
 - **Scaled-count PCR, `return_sparse_operator`, PR #8, & planted doublets:** Smooth `min(1, X_eff)` trades 40x PCR MSE (0.0226 vs 0.0081). `return_sparse_operator=True` returns `(K_loo, L)` for N <= 100k and `(P_1, L)` above. PR #8 adds ~0.8 ms on 600-cell labelled-unseen queries while cutting 4x-PCR error 58% and 100k RSS 160 MB. Planted cross-lineage doublets retain 9.1% minor markers; filter doublets first.
-- **v0.8.1 blind held-out baseline trades (Table 1B):** Latent ranks moved 2nd/2nd/1st to 2nd/3rd/1st (Batch -0.0104, Total +0.0127), doublet AUPRC -0.0023 (F1 +0.0103), 5-seed flips 4.49% to 4.62%, and 5k null wall 1.31x; v0.8.2 preserves 2 of 4 sealed slots and claims no additional sealed gain.
+- **v0.8.1 blind held-out baseline trades (Table 1B):** Latent ranks moved 2nd/2nd/1st to 2nd/3rd/1st (Batch -0.0104, Total +0.0127), doublet AUPRC -0.0023 (F1 +0.0103), 5-seed flips 4.49% to 4.62%, and 5k null wall 1.31x; v0.8.2 and v0.8.3 preserve 2 of 4 sealed slots and claim no additional sealed gain.
 
 <details>
 <summary>Fixed Constants Inventory (complete inventory of all 65 algorithmic, 29 infrastructure, and 2 convention constants in src/meniscus/)</summary>
@@ -241,10 +243,10 @@ Cleaned count matrices on the shipped v0.8.2 wheel agree with v0.8.1 to <= 1.1e-
 | Module | Constants | Role & Audit Status |
 |---|---|---|
 | `_matrix.py` | `max_block_nnz = 60_000_000`, `read_chunk_rows = 32_768`, 16M / 12M nnz chunks, 2M-point strided quantile subsample above 2^24, int32 CSR guard < 2^31 | Sharding below int32 2^31 and PyTorch 2^24 limits (infrastructure) |
-| `_spectral.py` | `_ASINH_SCALE = 2.0`, 56-node Chebyshev-SVD (ranges (-2, 18) / (-28, 4), 512-pt grid, SVD tol 1e-8 / 1e-9, cache 256, `mu <= 400` exact PMF <= 6000 terms / 64-pt Gamma quadrature), `K_max = 128`, `n_null <= 15_000` (6M null-draw chunk, Poisson rate clamp 1e6), 1.08 3-draw parallel-analysis margin, Krylov tol 2e-3 (oversampling +10/+12/+14, null rank 16, 512-vec Ritz recycle, rank schedule 50, iters 3–12), 65,536-row chunks, EM start `pi1 = 0.5`, `s_x >= 20` (`eff_sx >= 1`), PCR estimator Q25 Fano among lowest-mean Q25 genes (`n_val >= 16`, shrink `n/(n+10)`), dispersion window `alpha in (1e-4, 50)` / `eff_mu2 > 1e-3`, log-normal hyperprior -2.3 / `tau2 = 0.5` (bounds [-5, 2] / [0.05, 1.5]), `theta` clamps [1, 500] / `th_med in [2, 50]` / `theta_out in [1, 1000]`, variance floors 1e-6 (bind for single-nonzero genes above ~480k cells), `L_ref = median(L_eff)` in `log1p(X_eff * L_ref / L_eff)` (`_spectral.py:1434`) | Zero hand-set literals inside `_wiener_gene_weights` itself (its inputs pass through `_ASINH_SCALE`, [2, 50] `th_med`, and `s_x >= 20` upstream); 1.08 is the 1 remaining original tracked cliff from v0.7.0; `L_ref` inside `log1p` is a smooth sloped convention; PCR quantiles & dispersion hyperprior tracked for v0.8.3+ |
+| `_spectral.py` | `_ASINH_SCALE = 2.0`, 56-node Chebyshev-SVD (ranges (-2, 18) / (-28, 4), 512-pt grid, SVD tol 1e-8 / 1e-9, cache 256, `mu <= 400` exact PMF <= 6000 terms / 64-pt Gamma quadrature), `K_max = 128`, `n_null <= 15_000` (6M null-draw chunk, Poisson rate clamp 1e6), 1.08 3-draw parallel-analysis margin, Krylov tol 2e-3 (oversampling +10/+12/+14, null rank 16, 512-vec Ritz recycle, rank schedule 50, iters 3–12), 65,536-row chunks, EM start `pi1 = 0.5`, `s_x >= 20` (`eff_sx >= 1`), PCR estimator Q25 Fano among lowest-mean Q25 genes (`n_val >= 16`, shrink `n/(n+10)`), dispersion window `alpha in (1e-4, 50)` / `eff_mu2 > 1e-3`, log-normal hyperprior -2.3 / `tau2 = 0.5` (bounds [-5, 2] / [0.05, 1.5]), `theta` clamps [1, 500] / `th_med in [2, 50]` / `theta_out in [1, 1000]`, variance floors 1e-6 (bind for single-nonzero genes above ~480k cells), `L_ref = median(L_eff)` in `log1p(X_eff * L_ref / L_eff)` (`_spectral.py:1360, 1378`) | Zero hand-set literals inside `_wiener_gene_weights` itself (its inputs pass through `_ASINH_SCALE`, [2, 50] `th_med`, and `s_x >= 20` upstream); 1.08 is the 1 remaining original tracked cliff from v0.7.0; `L_ref` inside `log1p` is a smooth sloped convention; PCR quantiles & dispersion hyperprior tracked for v0.9.0+ |
 | `_doublet.py` | `_PASS2_MC_REPS = 4` (flat across R = 1, 2, 4, 8), `n_passes = 2`, `k_nn = clamp(sqrt(Nb), 15, 60)` (`max(3, Nb-1)` below 16), `k_hom = min(15, n_ref - 1)`, `kc_sp = 3 * k_nn`, Gaussian bandwidth rank `k/2`, density-ratio add-half +0.5, `max_genes = 500` co-expression panel (`det in [0.01, 0.90]`, EB pseudo-count 5), `M_raw = clamp(0.5*sqrt(Nb), 2, 32)` lineages (`w_core >= 0.02`, Dirichlet +10 * p_bulk, 4 Newton steps <= 0.3, `alpha in [0.05, 0.95]`), small-sample switches (`Nb < 15/25`, `n_avail < 10`), MAD/SD floors 0.05 / 0.15 / 0.15 / 0.25, 2-SE James-Stein gate (`4.0 * se^2`), covariate weights 0.5 (depth) & 0.35 (richness, LLR, PMI), `thr = 2.0`, `pi <= 0.45`, ratio floors 0.25, `exp(0.5 * llr)`, bridge JSD slack 0.025 + `3.0 * sqrt(2*df)` + `count >= 5`, singlet floor 0.05, `n_syn <= 40_000` (warm-up 16k, eval 4k, ref pool 40k), `n_thin <= 12_000`, block sizes 8192 / 16,384 / 64 pairs / 1024 cells, kNN slabs 2048 / 64 / 64M, IVF above 50,000 refs & > 512 queries (`n_list in [64, 1024]`, `n_probe in [12, 32]`, 48-list cap, 8 Lloyd iters) | Eliminates v0.7.0 0.26^4 gate and `k_min = 10` floor; covariate weights (0.5/0.35), `thr = 2.0`, 2-SE gate, `exp(0.5 * llr)`, and bridge slack 0.025 tracked for future derivation |
-| `_ambient.py` | `f_dep^3` fractional depletion prior (init `pi^2`, posterior `* f_dep`), `0.85 * L` ambient depth ceiling, NB dispersion cap `min(theta, 2.0)`, `q_amb^2 * ll_cnt`, cluster/gene/depth shrinks `N/(N+10)`, `g/(g+15)`, `den/(den+5)` (`init_den+0.05`, `den_c+1.0`), `n_em = 6` / 10 omega / 4 Newton steps, 0.025-nat JSD merge floor + `3.0 * sqrt(2*df)` + `count >= 5`, `mu_g > 0.5` rare-gene floor, `kappa in [1, 1e6]`, per-cell slope prior 0.5 at strength 5 (`obs/(obs+1)`, `mass/(mass+1e-3)`, `ratio >= 0.5`), log-ambient prior precision 2.0 (`u >= -10`), geometric `th = 1` EBIC guard, 1x empirical empty-droplet excess SD (`p_soup_hi = clamp(p_amb + sd_frac, max=1)`), singlet floor 1e-4 | 1x `sd_frac` multiplier verified flat across 0.5x–4x; `f_dep^3`, `0.85 * L`, `min(theta, 2.0)`, and `th = 1` tracked for v0.8.3+ derivation |
-| `_alignment.py` | Soft-assignment temperature `sigma = 0.1` (`softmax(-2*(1-cos)/sigma)`), batch-diversity strength `theta = 2.0 / max(log2(B), 1)`, ridge `lam_b = max(0.2 * N_b / M, 1)`, anchor capacity `cap = min(256, max(100, 0.5*sqrt(N)))` & `M = N/30` (`M <= N // 25`), Q98 norm clip, damping 0.5 (flat), 4 inner EM steps, `n_rounds = 3` micro-state / tol 1e-3 full alignment, 65,536-row chunks, deterministic medoid-Gonzalez float64 Lloyd (<= 20 iters) | Deterministic multi-batch alignment invariant to seed, row order, `-Z`, and orthogonal rotations; `sigma = 0.1`, `theta`, and ridge 0.2 tracked for v0.8.3+ |
+| `_ambient.py` | `f_dep^3` fractional depletion prior (init `pi^2`, posterior `* f_dep`), `0.85 * L` ambient depth ceiling, NB dispersion cap `min(theta, 2.0)`, `q_amb^2 * ll_cnt`, cluster/gene/depth shrinks `N/(N+10)`, `g/(g+15)`, `den/(den+5)` (`init_den+0.05`, `den_c+1.0`), `n_em = 6` / 10 omega / 4 Newton steps, 0.025-nat JSD merge floor + `3.0 * sqrt(2*df)` + `count >= 5`, `mu_g > 0.5` rare-gene floor, `kappa in [1, 1e6]`, per-cell slope prior 0.5 at strength 5 (`obs/(obs+1)`, `mass/(mass+1e-3)`, `ratio >= 0.5`), log-ambient prior precision 2.0 (`u >= -10`), geometric `th = 1` EBIC guard, 1x empirical empty-droplet excess SD (`p_soup_hi = clamp(p_amb + sd_frac, max=1)`), singlet floor 1e-4 | 1x `sd_frac` multiplier verified flat across 0.5x–4x; `f_dep^3`, `0.85 * L`, `min(theta, 2.0)`, and `th = 1` tracked for v0.9.0+ derivation |
+| `_alignment.py` | Soft-assignment temperature `sigma = 0.1` (`softmax(-2*(1-cos)/sigma)`), batch-diversity strength `theta = 2.0 / max(log2(B), 1)`, ridge `lam_b = max(0.2 * N_b / M, 1)`, anchor capacity `cap = min(256, max(100, 0.5*sqrt(N)))` & `M = N/30` (`M <= N // 25`), Q98 norm clip, damping 0.5 (flat), 4 inner EM steps, `n_rounds = 3` micro-state / tol 1e-3 full alignment, 65,536-row chunks, deterministic medoid-Gonzalez float64 Lloyd (<= 20 iters) | Deterministic multi-batch alignment invariant to seed, row order, `-Z`, and orthogonal rotations; `sigma = 0.1`, `theta`, and ridge 0.2 tracked for v0.9.0+ |
 | `_denoising.py` | `k = max(min(15, N - 1), min(50, round(0.35 * sqrt(N))))`, Gaussian bandwidth rank `max(4, k//3)`, ambient-weight floor 1e-4 (`clip(1 - rho, 1e-4, 1.0)`, verified flat across 0..0.1), `N <= 100_000` for `K_loo` vs `P_1`, 8M working-buffer cap (`cg in [16, 4096]`), `chunk_rows = 2048`, `<= 1024` gene-chunk passthrough, Newton-bisection cap 32 / tol 1e-12 / start 0.5 | Zero `round()` cliff (smooth `min(1, X_eff)`); 1e-4 floor, cap 32, and tol 1e-12 verified flat |
 | `model.py` & shared guards | Adaptive empty-droplet ceiling `u_max = clip(0.1 * Q05(L), 50, 500)` (default 100), pass-1 bootstrap `K_fixed = 30` & `theta = 10`, `M_micro = clamp(0.5*sqrt(N), 2, 128)`, 0.5 effective-molecule richness threshold, `mu_eff <= 0.5` (5 steps) for unlabelled `transform()`, `k = 15` transform kNN, 4,096-row chunked `blake2b` CSR fingerprint (`col_w in [1, 997]`, digest 16), non-integer tol 1e-4 / 4M-entry scan chunk; shared FP guards <= 1e-10, division/log guards 1e-9..1e-3, overflow clamps +-15/+-20/+-30 / [1e-6, 1e6] / 1e7 / 0.9999 / -1e30, seed offsets 17, 19, 31, 37, 77, 101 | Input validation, chunk-invariant row fingerprinting, scale-invariant query PCR estimation, and shared numeric safety guards |
 
@@ -257,7 +259,7 @@ Cleaned count matrices on the shipped v0.8.2 wheel agree with v0.8.1 to <= 1.1e-
   author = {Tarashansky, Alexander},
   title = {Meniscus: Unified Count-Physics Preprocessing for Single-Cell RNA Sequencing},
   year = {2026},
-  version = {0.8.2},
+  version = {0.8.3},
   url = {https://github.com/openevidence/meniscus}
 }
 ```

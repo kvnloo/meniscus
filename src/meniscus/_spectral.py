@@ -35,15 +35,6 @@ def resolve_device(device: str | torch.device | None = None) -> torch.device:
     return torch.device(device)
 
 
-def csr_to_coo_tensors(X_csr: sp.csr_matrix, device: torch.device):
-    """Convert CSR to compact int32 (row, col) + float32 val tensors (12 bytes/nnz)."""
-    X_coo = X_csr.tocoo()
-    row = torch.as_tensor(np.array(X_coo.row, dtype=np.int32, copy=True), dtype=torch.int32, device=device)
-    col = torch.as_tensor(np.array(X_coo.col, dtype=np.int32, copy=True), dtype=torch.int32, device=device)
-    val = torch.as_tensor(np.array(X_coo.data, dtype=np.float32, copy=True), dtype=torch.float32, device=device)
-    return row, col, val
-
-
 def _chunked_scatter_add_1d(out: torch.Tensor, idx_i32: torch.Tensor, src: torch.Tensor, chunk: int = 16_000_000):
     n = idx_i32.numel()
     for s0 in range(0, n, chunk):
@@ -117,7 +108,7 @@ def estimate_batch_pcr_factor(
 
     Uses the 25th-percentile residual Fano factor among the lowest-mean 25% of expressed
     genes (where biological mean^2 overdispersion vanishes cleanly, yielding ~1.00 on UMI).
-    Accepts either (RowBlockMatrix, sample_starts_np, S, G) or legacy COO tensors.
+    Expects (RowBlockMatrix, sample_starts_np, S, G) streamed per capture sample.
     """
     if isinstance(mat_or_row, RowBlockMatrix):
         mat: RowBlockMatrix = mat_or_row
@@ -169,56 +160,7 @@ def estimate_batch_pcr_factor(
                 phi_s[s] = math.exp(w_conf * math.log(phi_raw))
         return phi_s
 
-    # Legacy COO signature (kept for backward compatibility)
-    row, col, val, batch_idx = mat_or_row, col_or_starts, val_or_S, batch_or_G
-    assert n_batches is not None and N is not None and G is not None
-    device = val.device
-    L = torch.zeros(N, dtype=torch.float64, device=device)
-    _chunked_scatter_add_1d(L, row, val.double())
-    phi_b = torch.ones(n_batches, dtype=torch.float32, device=device)
-    nnz = row.numel()
-    chunk = 12_000_000
-    for b in range(n_batches):
-        mb_cell = (batch_idx == b)
-        n_b = int(mb_cell.sum().item())
-        if n_b < 2:
-            continue
-        L_b = L[mb_cell]
-        tot_L = float(L_b.sum().item())
-        if tot_L <= 0.0:
-            continue
-        s_x = torch.zeros(G, dtype=torch.float64, device=device)
-        s_x2 = torch.zeros(G, dtype=torch.float64, device=device)
-        s_xl = torch.zeros(G, dtype=torch.float64, device=device)
-        for s0 in range(0, nnz, chunk):
-            e0 = min(nnz, s0 + chunk)
-            r_s = row[s0:e0].long()
-            mb_s = (batch_idx[r_s] == b)
-            if not mb_s.any():
-                continue
-            c_s = col[s0:e0][mb_s].long()
-            v_s = val[s0:e0][mb_s].double()
-            l_s = L[r_s[mb_s]]
-            s_x.scatter_add_(0, c_s, v_s)
-            s_x2.scatter_add_(0, c_s, v_s * v_s)
-            s_xl.scatter_add_(0, c_s, v_s * l_s)
-        p_g = s_x / tot_L
-        sum_L2 = float((L_b * L_b).sum().item())
-        ss_res = (s_x2 - 2.0 * p_g * s_xl + (p_g * p_g) * sum_L2).clamp(min=0.0)
-        valid = s_x >= 20.0
-        n_val = int(valid.sum().item())
-        if n_val > 0:
-            fano = (ss_res[valid] / s_x[valid]).float()
-            mean_g = (s_x[valid] / float(n_b)).float()
-            if n_val >= 16:
-                m_q25 = torch.quantile(mean_g, 0.25)
-                fano_lo = fano[mean_g <= m_q25]
-                phi_raw = max(1.0, float(torch.quantile(fano_lo, 0.25).item())) if fano_lo.numel() > 0 else max(1.0, float(torch.quantile(fano, 0.25).item()))
-            else:
-                phi_raw = max(1.0, float(torch.quantile(fano, 0.25).item()))
-            w_conf = (float(n_b) / (float(n_b) + 10.0)) * (float(n_val) / (float(n_val) + 10.0))
-            phi_b[b] = math.exp(w_conf * math.log(phi_raw))
-    return phi_b
+    raise TypeError("estimate_batch_pcr_factor expects a RowBlockMatrix.")
 
 
 def refine_conditional_sample_pcr_factor(
@@ -1121,7 +1063,7 @@ def _sample_exact_nb_null_edges(
         V_bn_wf = V_bn_w.float()
         U_Lnf = U_Ln.float()
         cm_nw = cm_n * wn_g
-        if n_null > G and G >= 4:
+        if (N > G) and G >= 4:
             cm_nw64 = cm_nw.double()
 
             def ata_n(V):
@@ -1333,6 +1275,7 @@ def anscombe_nb_svd(
             m_cmp = min(k_try, S_vals.numel())
             tau_vec = torch.full((m_cmp,), s1_edge, dtype=S_vals.dtype, device=device)
             tau_vec[0] = s0_edge
+            # tau_vec[0] = s0_edge > s1_edge = tau_vec[1:] is non-flat; count all passing components so weak multi-cluster structure is preserved.
             K_raw = int((S_vals[:m_cmp] > 1.08 * tau_vec).sum().item())
             if K_raw < m_cmp or k_try >= K_max:
                 break
@@ -1352,6 +1295,7 @@ def anscombe_nb_svd(
             m_cmp = min(k_try, S_vals.numel())
             tau_vec = torch.full((m_cmp,), s1_edge, dtype=S_vals.dtype, device=device)
             tau_vec[0] = s0_edge
+            # tau_vec[0] = s0_edge > s1_edge = tau_vec[1:] is non-flat; count all passing components so weak multi-cluster structure is preserved.
             K_raw = int((S_vals[:m_cmp] > 1.08 * tau_vec).sum().item())
             if K_raw < m_cmp or k_try >= K_max:
                 break
@@ -1551,12 +1495,11 @@ def project_anscombe_nb_frozen(
     val_eff_q: torch.Tensor | None = None,
     N_q: int | None = None,
     spec_state: dict | None = None,
-    recenter_cohort: bool = False,
     phi_cell: torch.Tensor | None = None,
 ):
     """Exact O(nnz * K*) frozen linear projection onto the asinh-NB-Pearson basis.
 
-    Supports both RowBlockMatrix (streamed, constant VRAM) and legacy COO tensors.
+    Uses a RowBlockMatrix (streamed, constant VRAM) per capture sample.
     Requires ``p_glob`` inside ``spec_state`` (persist alongside ``cm_w``/``w_g`` in save/load).
     """
     _st_chk = col_or_spec if isinstance(mat_or_row, RowBlockMatrix) else spec_state
@@ -1646,10 +1589,7 @@ def project_anscombe_nb_frozen(
                     warnings.filterwarnings("ignore", category=UserWarning)
                     S_q = torch.sparse_csr_tensor(crow, cl.to(torch.int32), ts64, size=(N_use, G_v), device=device)
                 Z_q = torch.matmul(S_q, Vd).float()
-        if recenter_cohort and N_use > 1:
-            Z_q = Z_q - Z_q.mean(dim=0, keepdim=True)
-        else:
-            Z_q = Z_q - (cm_w.double() @ V.double()).float()[None, :]
+        Z_q = Z_q - (cm_w.double() @ V.double()).float()[None, :]
         return Z_q, L_qs
 
     if isinstance(mat_or_row, RowBlockMatrix):
@@ -1744,8 +1684,6 @@ def project_anscombe_nb_frozen(
     alpha = math.sqrt(th_med) / _ASINH_SCALE
     U_Lq, V_b = _eval_zero_offset_factors(L_qs, p_glob * inv_th, _ASINH_SCALE, alpha)
     Z_q = Z_q - U_Lq.float() @ ((V_b.float() * w_g[:, None]).T @ V) - (cm_w @ V)[None, :]
-    if recenter_cohort and N_use >= 2:
-        Z_q = Z_q - Z_q.mean(dim=0, keepdim=True)
     return Z_q, L_qs
 
 def _finalize_eb_dispersion(
@@ -1845,6 +1783,7 @@ def estimate_conditional_eb_dispersion_streamed(
 
 
 
+
 def estimate_conditional_eb_dispersion_from_clusters(
     row: torch.Tensor,
     col: torch.Tensor,
@@ -1856,64 +1795,21 @@ def estimate_conditional_eb_dispersion_from_clusters(
     B: int,
     G: int,
 ) -> torch.Tensor:
-    """Conditional Empirical-Bayes NB overdispersion theta_g with occupied-strata Bessel correction."""
+    """Compatibility COO shim delegating to estimate_conditional_eb_dispersion_streamed."""
     device = val_eff.device
-    sb = batch_idx * M + state_idx
-    SB = B * M
-    L_sb = torch.zeros(SB, dtype=torch.float64, device=device)
-    L_sb.scatter_add_(0, sb, L_eff.double())
-    L2_sb = torch.zeros(SB, dtype=torch.float64, device=device)
-    L2_sb.scatter_add_(0, sb, L_eff.double() ** 2)
-    L3_sb = torch.zeros(SB, dtype=torch.float64, device=device)
-    L3_sb.scatter_add_(0, sb, L_eff.double() ** 3)
-
-    nnz = row.numel()
-    chunk = 16_000_000
-    s_x = torch.zeros(G, dtype=torch.float64, device=device)
-    s_x2 = torch.zeros(G, dtype=torch.float64, device=device)
-    sum_mu2 = torch.zeros(G, dtype=torch.float64, device=device)
-    sum_xmu = torch.zeros(G, dtype=torch.float64, device=device)
-    eff_sx = torch.zeros(G, dtype=torch.float64, device=device)
-    eff_mu2 = torch.zeros(G, dtype=torch.float64, device=device)
-
-    for b in range(B):
-        idx_b = torch.nonzero(batch_idx == b, as_tuple=False).squeeze(-1)
-        if idx_b.numel() == 0:
-            continue
-        Y_mg = torch.zeros((M, G), dtype=torch.float64, device=device)
-        for s0 in range(0, nnz, chunk):
-            e0 = min(nnz, s0 + chunk)
-            r_s = row[s0:e0].long()
-            mb = (batch_idx[r_s] == b)
-            if not mb.any():
-                continue
-            r_b = r_s[mb]
-            c_b = col[s0:e0][mb].long()
-            Y_mg.view(-1).scatter_add_(0, state_idx[r_b] * G + c_b, val_eff[s0:e0][mb].double())
-
-        L_bm_raw = L_sb[b * M : (b + 1) * M]
-        L_bm = L_bm_raw.clamp(min=1.0)
-        L2_bm = L2_sb[b * M : (b + 1) * M]
-        L3_bm = L3_sb[b * M : (b + 1) * M]
-        P_mg = Y_mg / L_bm[:, None]
-        sum_mu2 += ((P_mg * P_mg) * L2_bm[:, None]).sum(dim=0)
-        e1_bm = (L_bm_raw - L2_bm / L_bm).clamp(min=0.0)
-        e2_bm = (L2_bm + (L2_bm * L2_bm) / (L_bm * L_bm) - 2.0 * L3_bm / L_bm).clamp(min=0.0)
-        eff_sx += (P_mg * e1_bm[:, None]).sum(dim=0)
-        eff_mu2 += ((P_mg * P_mg) * e2_bm[:, None]).sum(dim=0)
-
-        for s0 in range(0, nnz, chunk):
-            e0 = min(nnz, s0 + chunk)
-            r_s = row[s0:e0].long()
-            mb = (batch_idx[r_s] == b)
-            if not mb.any():
-                continue
-            r_b = r_s[mb]
-            c_b = col[s0:e0][mb].long()
-            v_b = val_eff[s0:e0][mb].double()
-            mu_b = L_eff[r_b].double() * P_mg[state_idx[r_b], c_b]
-            s_x.scatter_add_(0, c_b, v_b)
-            s_x2.scatter_add_(0, c_b, v_b * v_b)
-            sum_xmu.scatter_add_(0, c_b, v_b * mu_b)
-
-    return _finalize_eb_dispersion(s_x, s_x2, sum_mu2, sum_xmu, eff_sx, eff_mu2)
+    N = int(L_eff.shape[0])
+    r_np = row.detach().cpu().numpy().astype(np.int64, copy=False)
+    c_np = col.detach().cpu().numpy().astype(np.int64, copy=False)
+    v_np = val_eff.detach().cpu().numpy().astype(np.float32, copy=False)
+    b_np = batch_idx.detach().cpu().numpy().astype(np.int64, copy=False)
+    ord_np = np.argsort(b_np, kind="stable")
+    inv_ord = np.empty(N, dtype=np.int64)
+    inv_ord[ord_np] = np.arange(N, dtype=np.int64)
+    b_cnt = np.bincount(b_np, minlength=B)
+    g_starts = np.zeros(B + 1, dtype=np.int64)
+    np.cumsum(b_cnt, out=g_starts[1:])
+    ord_t = torch.as_tensor(ord_np, dtype=torch.long, device=device)
+    X_ord = sp.coo_matrix((v_np, (inv_ord[r_np], c_np)), shape=(N, G), dtype=np.float32).tocsr()
+    mat = RowBlockMatrix(X_ord, device=device)
+    phi_ones = torch.ones(N, dtype=torch.float32, device=device)
+    return estimate_conditional_eb_dispersion_streamed(mat, phi_ones, state_idx[ord_t], g_starts, M, B, G)

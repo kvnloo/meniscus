@@ -199,7 +199,15 @@ def _extract_aligned_empty_profile(
         validate_sparse_data(np.asarray(X_in.data))
         rt = np.asarray(X_in.sum(axis=1)).ravel()
         em = (rt > 0) & (rt <= u_max)
-        X_emp = _to_clean_csr(X_in[em] if np.any(em) else X_in)
+        if not np.any(em):
+            warnings.warn(
+                f"empty_adata has no barcodes with 0 < UMI <= {u_max:.1f}; falling back to all barcodes for ambient profile.",
+                UserWarning,
+                stacklevel=3,
+            )
+            X_emp = _to_clean_csr(X_in)
+        else:
+            X_emp = _to_clean_csr(X_in[em])
         raw_sum = np.asarray(X_emp.sum(axis=0)).ravel().astype(np.float64)
         L_emp = np.asarray(X_emp.sum(axis=1)).ravel().astype(np.float64)
         s_x2 = np.asarray(X_emp.power(2).sum(axis=0)).ravel().astype(np.float64)
@@ -235,13 +243,26 @@ def _extract_aligned_empty_profile(
                 s_xL += np.asarray(sub_e.T.dot(rt_e)).ravel().astype(np.float64)
                 s_L2 += float(np.sum(rt_e * rt_e))
         if not any_em:
+            warnings.warn(
+                f"empty_adata has no barcodes with 0 < UMI <= {u_max:.1f}; falling back to all barcodes for ambient profile.",
+                UserWarning,
+                stacklevel=3,
+            )
             raw_sum, s_x2, s_xL, s_L2 = fb_sum, fb_x2, fb_xL, fb_L2
     else:
         arr = np.asarray(X_in, dtype=np.float64)
         validate_sparse_data(arr)
         rt = arr.sum(axis=1)
         em = (rt > 0) & (rt <= u_max)
-        arr_e = arr[em] if np.any(em) else arr
+        if not np.any(em):
+            warnings.warn(
+                f"empty_adata has no barcodes with 0 < UMI <= {u_max:.1f}; falling back to all barcodes for ambient profile.",
+                UserWarning,
+                stacklevel=3,
+            )
+            arr_e = arr
+        else:
+            arr_e = arr[em]
         rt_e = arr_e.sum(axis=1)
         raw_sum = arr_e.sum(axis=0)
         s_x2 = (arr_e * arr_e).sum(axis=0)
@@ -275,6 +296,9 @@ class Meniscus:
         self.fitted_ = False
         self.sample_key_: str | None = None
         self.has_latent_structure_: bool = False
+        self.ambient_fraction_: np.ndarray | None = None
+        self._fit_csr_fp_: str | None = None
+        self._fit_clean_fp_: str | None = None
 
     def fit_transform(
         self,
@@ -406,6 +430,12 @@ class Meniscus:
         G_act = int(active_idx.size)
 
         empty_sd_frac: np.ndarray | None = None
+        if empty_adata is not None and not is_ad:
+            warnings.warn(
+                "empty_adata was provided with non-AnnData input and will be ignored; pass empty_profile= or an AnnData object.",
+                UserWarning,
+                stacklevel=2,
+            )
         if is_ad and empty_profile is None and empty_adata is not None:
             empty_profile, empty_sd_frac = _extract_aligned_empty_profile(
                 adata, empty_adata, cell_totals=cell_totals, return_sd_frac=True
@@ -601,6 +631,7 @@ class Meniscus:
             if is_backed
             else (_csr_row_fingerprint(X_src, cell_totals) if sp.issparse(X_src) else None)
         )
+        self._fit_clean_fp_ = _csr_row_fingerprint(X_clean) if (X_clean is not None and sp.issparse(X_clean)) else None
         self.gene_weight_ = gene_weight_full
         self.gene_significance_ = gene_sig_full
         self.gene_amplitude_ = gene_amp_full
@@ -831,7 +862,7 @@ class Meniscus:
                 adata_q.obs["meniscus_ood_distance"] = ood_score
                 return adata_q
             return {"Z": Z_q_np, "ood_distance": ood_score}
-        Z_q, _ = project_anscombe_nb_frozen(mat_q, self.spec_state_, recenter_cohort=False, phi_cell=phi_q)
+        Z_q, _ = project_anscombe_nb_frozen(mat_q, self.spec_state_, phi_cell=phi_q)
         Z_raw_ref = self.spec_state_.get("Z")
         if not unseen_batch and len(self.phi_b_) > 1 and Z_raw_ref is not None:
             if Z_raw_ref.shape[0] > 50_000 and Z_q.shape[0] > 512 and getattr(self, "_ivf_raw_ref_", None) is None:
@@ -966,9 +997,22 @@ class Meniscus:
                 return arr
         amb_fit = getattr(self, "ambient_fraction_", None)
         fit_fp = getattr(self, "_fit_csr_fp_", None)
-        if amb_fit is not None and fit_fp is not None and len(amb_fit) == X_csr.shape[0]:
-            if _csr_row_fingerprint(X_csr) == fit_fp:
+        fit_clean_fp = getattr(self, "_fit_clean_fp_", None)
+        if amb_fit is not None and (fit_fp is not None or fit_clean_fp is not None) and len(amb_fit) == X_csr.shape[0]:
+            cur_fp = _csr_row_fingerprint(X_csr)
+            if (fit_fp is not None and cur_fp == fit_fp) or (fit_clean_fp is not None and cur_fp == fit_clean_fp):
                 return np.asarray(amb_fit, dtype=np.float64)
+            if _is_anndata(data):
+                msg_d9 = (
+                    "AnnData lacks obs['meniscus_ambient_fraction'] and its row-order fingerprint does not match the fitted matrix while Z is None; "
+                    "using obsm['X_meniscus'] with depth-only weighting. Retain obs['meniscus_ambient_fraction'] or pass explicit Z=."
+                )
+            else:
+                msg_d9 = (
+                    "Raw matrix row-order fingerprint does not match the fitted matrix while Z is None; "
+                    "falling back to depth-only weighting and fit-order Z_ref_. Pass an AnnData object or explicit Z= for reordered inputs."
+                )
+            warnings.warn(msg_d9, UserWarning, stacklevel=3)
         return None
 
     def denoise(
@@ -1095,7 +1139,7 @@ class Meniscus:
             return [[k, int(v), isinstance(k, int)] for k, v in m.items()]
 
         meta = {
-            "version": "0.8.2",
+            "version": "0.8.3",
             "emb_mode": str(self.spec_state_.get("emb_mode", "asinh_pearson")),
             "seed": int(self.seed),
             "n_vars_full": int(self.n_vars_full_),
@@ -1113,6 +1157,7 @@ class Meniscus:
             "has_var_names": self.var_names_ is not None,
             "has_ambient_fraction": getattr(self, "ambient_fraction_", None) is not None,
             "fit_csr_fp": getattr(self, "_fit_csr_fp_", None),
+            "fit_clean_fp": getattr(self, "_fit_clean_fp_", None),
         }
         arrays = {
             "meta_json": np.array(json.dumps(meta), dtype=np.str_),
@@ -1185,6 +1230,7 @@ class Meniscus:
             m.theta_full_ = np.asarray(data["theta_full"], dtype=np.float32)
             m.ambient_fraction_ = np.asarray(data["ambient_fraction"], dtype=np.float32) if "ambient_fraction" in data.files else None
             m._fit_csr_fp_ = meta.get("fit_csr_fp")
+            m._fit_clean_fp_ = meta.get("fit_clean_fp")
             m.phi_b_ = np.asarray(data["phi_b"], dtype=np.float32)
             m.phi_s_ = np.asarray(data["phi_s"], dtype=np.float32)
             m.p_amb_ = torch.as_tensor(data["p_amb"], dtype=torch.float32, device=dev)

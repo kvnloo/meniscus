@@ -55,13 +55,23 @@ def _prepare_effective_counts(
 def _build_reversible_factors(
     P_1: sp.csr_matrix,
     L_safe: np.ndarray,
+    ambient_fraction: np.ndarray | None = None,
 ) -> tuple[sp.csr_matrix, sp.csr_matrix, np.ndarray]:
     """Build reversible co-neighbor 2-hop factors K = B @ C with 1^T K = 1^T and K @ L_safe = L_safe.
 
     B = diag(L_safe) @ P_1 @ diag(1 / (P_1^T @ L_safe)), C = P_1^T, and exact diagonal
     d_i = K_ii = L_safe_i * sum_j (P_1)_ij^2 / (P_1^T L_safe)_j.
     """
+    # Weight P_1 columns by clean effective molecules L_j * (1 - rho_j) (or L_j when ambient_fraction is None)
+    # so reversible K preserves exact mass conservation (1^T K = 1^T, K L_safe = L_safe) while downweighting
+    # low-UMI ambient-heavy hubs.
     P1_s = P_1.tocsr().astype(np.float64)
+    w_col = np.asarray(L_safe, dtype=np.float64)
+    if ambient_fraction is not None and len(ambient_fraction) == len(w_col):
+        w_col = w_col * np.clip(1.0 - np.asarray(ambient_fraction, dtype=np.float64), 1e-4, 1.0)
+    P1_s = (P1_s @ sp.diags(w_col)).tocsr()
+    rs_w = np.maximum(np.asarray(P1_s.sum(axis=1)).ravel(), 1e-12)
+    P1_s = (sp.diags(1.0 / rs_w) @ P1_s).tocsr()
     P1_s.sort_indices()
     s = np.maximum(np.asarray(P1_s.T @ L_safe).ravel(), 1e-12)
     B_sp = (sp.diags(L_safe) @ P1_s @ sp.diags(1.0 / s)).tocsr()
@@ -221,6 +231,7 @@ def denoise_adaptive_manifold_eb_gene_iter(
     phi_b: np.ndarray | None = None,
     gene_indices: np.ndarray | None = None,
     chunk_genes: int | None = None,
+    ambient_fraction: np.ndarray | None = None,
 ) -> Iterator[tuple[int, int, np.ndarray]]:
     """Streaming GPU/CPU 2-source per-gene LOMO (reversible K, own) denoiser yielding (g0, g1, mu_block).
 
@@ -243,7 +254,7 @@ def denoise_adaptive_manifold_eb_gene_iter(
         X_sub_csc = X_eff_csr.tocsc()
     G_sub = X_sub_csc.shape[1]
     if chunk_genes is None:
-        chunk_genes = max(16, min(256, int(32_000_000 // max(N, 1))))
+        chunk_genes = max(16, min(4096, int(8_000_000 // max(N, 1))))
 
     if Z_emb.shape[1] == 0 or N <= 1:
         L_tot = max(float(L.sum()), 1.0)
@@ -254,7 +265,7 @@ def denoise_adaptive_manifold_eb_gene_iter(
         return
 
     P_1, _ = _build_loo_transition_operator(Z_emb, device)
-    B_sp, C_sp, d = _build_reversible_factors(P_1, L_safe)
+    B_sp, C_sp, d = _build_reversible_factors(P_1, L_safe, ambient_fraction=ambient_fraction)
     col_nnz = np.diff(X_sub_csc.indptr)
     use_gpu = (device.type == "cuda") and (B_sp.nnz < (1 << 31)) and (C_sp.nnz < (1 << 31))
 
@@ -319,6 +330,7 @@ def denoise_adaptive_manifold_eb_iter(
     gene_indices: np.ndarray | None = None,
     chunk_rows: int = 2048,
     axis: str = "cells",
+    ambient_fraction: np.ndarray | None = None,
 ) -> Iterator[tuple[int, int, np.ndarray]]:
     """Bounded-memory streaming 2-source per-gene LOMO denoiser over cell slabs or gene slabs.
 
@@ -336,6 +348,7 @@ def denoise_adaptive_manifold_eb_iter(
             phi_b=phi_b,
             gene_indices=gene_indices,
             chunk_genes=chunk_rows if chunk_rows <= 1024 else None,
+            ambient_fraction=ambient_fraction,
         )
         return
 
@@ -363,8 +376,8 @@ def denoise_adaptive_manifold_eb_iter(
         return
 
     P_1, _ = _build_loo_transition_operator(Z_emb, device)
-    B_sp, C_sp, d = _build_reversible_factors(P_1, L_safe)
-    cg = max(16, min(256, int(32_000_000 // max(N, 1))))
+    B_sp, C_sp, d = _build_reversible_factors(P_1, L_safe, ambient_fraction=ambient_fraction)
+    cg = max(16, min(4096, int(8_000_000 // max(N, 1))))
     w_all = _compute_lomo_weights_streamed(X_sub_csr.tocsc(), B_sp, C_sp, d, device, chunk_genes=cg)
     X_sub_f64 = X_sub_csr.astype(np.float64)
     w_row = w_all[None, :]
@@ -388,6 +401,7 @@ def denoise_adaptive_manifold_eb(
     return_sparse_operator: bool = False,
     gene_indices: np.ndarray | None = None,
     chunk_rows: int = 2048,
+    ambient_fraction: np.ndarray | None = None,
 ) -> np.ndarray | tuple[sp.csr_matrix, np.ndarray]:
     """Compute exact 2-source per-gene LOMO reversible co-neighbor denoised expression rates.
 
@@ -403,7 +417,7 @@ def denoise_adaptive_manifold_eb(
         _, _, L = _prepare_effective_counts(X_csr, batch_idx, phi_b)
         if N <= 100_000 and Z_emb.shape[1] > 0:
             L_safe = np.maximum(L, 1.0)
-            B_sp, C_sp, _ = _build_reversible_factors(P_1, L_safe)
+            B_sp, C_sp, _ = _build_reversible_factors(P_1, L_safe, ambient_fraction=ambient_fraction)
             K_sp = (B_sp @ C_sp).tocsr()
             K_loo = (K_sp - sp.diags(K_sp.diagonal(), format="csr")).tocsr().astype(np.float32)
             K_loo.eliminate_zeros()
@@ -411,15 +425,44 @@ def denoise_adaptive_manifold_eb(
         return P_1, L.astype(np.float32)
 
     G_out = int(len(gene_indices)) if gene_indices is not None else G
-    mu_eb = np.empty((N, G_out), dtype=np.float32)
-    for g0, g1, mu_g in denoise_adaptive_manifold_eb_gene_iter(
-        X_csr,
-        Z_emb,
-        theta_g,
-        batch_idx,
-        device,
-        phi_b=phi_b,
-        gene_indices=gene_indices,
-    ):
-        mu_eb[:, g0:g1] = mu_g
+    if Z_emb.shape[1] == 0 or N <= 1:
+        mu_eb = np.empty((N, G_out), dtype=np.float32)
+        for g0, g1, mu_g in denoise_adaptive_manifold_eb_gene_iter(
+            X_csr, Z_emb, theta_g, batch_idx, device, phi_b=phi_b, gene_indices=gene_indices, ambient_fraction=ambient_fraction
+        ):
+            mu_eb[:, g0:g1] = mu_g
+        return mu_eb
+
+    X_eff_csr, phi_cell, L = _prepare_effective_counts(X_csr, batch_idx, phi_b)
+    L_safe = np.maximum(L, 1.0)
+    X_sub_csc = (X_eff_csr[:, np.asarray(gene_indices, dtype=np.int64)] if gene_indices is not None else X_eff_csr).tocsc()
+    col_nnz = np.diff(X_sub_csc.indptr)
+    nz_g = np.flatnonzero(col_nnz > 0)
+    mu_eb = np.zeros((N, G_out), dtype=np.float32)
+    if nz_g.size == 0:
+        return mu_eb
+    P_1, _ = _build_loo_transition_operator(Z_emb, device)
+    B_sp, C_sp, d = _build_reversible_factors(P_1, L_safe, ambient_fraction=ambient_fraction)
+    chunk_genes = max(16, min(4096, int(8_000_000 // max(N, 1))))
+    use_gpu = (device.type == "cuda") and (B_sp.nnz < (1 << 31)) and (C_sp.nnz < (1 << 31))
+    if use_gpu:
+        B_t = _to_device_csr64(B_sp, device)
+        C_t = _to_device_csr64(C_sp, device)
+        d_col_t = torch.as_tensor(d, dtype=torch.float64, device=device)[:, None]
+        phi_t = torch.as_tensor(phi_cell, dtype=torch.float64, device=device)[:, None]
+        ones_row = torch.ones((1, N), dtype=torch.float64, device=device)
+        for p0 in range(0, nz_g.size, chunk_genes):
+            g_sel = nz_g[p0 : p0 + chunk_genes]
+            Xg = torch.as_tensor(X_sub_csc[:, g_sel].toarray(), dtype=torch.float64, device=device)
+            KX = torch.matmul(B_t, torch.matmul(C_t, Xg)).clamp(min=0.0)
+            w_g = _solve_lomo_2src_weights_torch(Xg, KX, d_col_t, ones_row)
+            mu_eb[:, g_sel] = ((w_g[None, :] * KX + (1.0 - w_g[None, :]) * Xg) * phi_t).detach().cpu().numpy().astype(np.float32)
+    else:
+        d_col = d[:, None]
+        for p0 in range(0, nz_g.size, chunk_genes):
+            g_sel = nz_g[p0 : p0 + chunk_genes]
+            Xg = X_sub_csc[:, g_sel].toarray().astype(np.float64)
+            KX = np.maximum(B_sp @ (C_sp @ Xg), 0.0)
+            w_g = _solve_lomo_2src_weights_numpy(Xg, KX, d_col)
+            mu_eb[:, g_sel] = ((w_g[None, :] * KX + (1.0 - w_g[None, :]) * Xg) * phi_cell[:, None]).astype(np.float32)
     return mu_eb

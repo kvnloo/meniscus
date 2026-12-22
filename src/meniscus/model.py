@@ -1,6 +1,7 @@
-"""Public Meniscus v0.8.0 estimator supporting AnnData (in-memory & backed), scipy.sparse, sample_key vs batch_key, and save/load."""
+"""Public Meniscus v0.8.2 estimator supporting AnnData (in-memory & backed), scipy.sparse, sample_key vs batch_key, and save/load."""
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import pathlib
@@ -24,6 +25,42 @@ from ._ambient import decontaminate_ambient_spike_slab_streamed
 from ._doublet import score_doublets_nb_pu, gpu_batched_knn, build_ivf_index
 from ._alignment import fast_kmeans_anchors, batch_unique_safe_align
 from ._denoising import denoise_adaptive_manifold_eb, denoise_adaptive_manifold_eb_iter
+
+
+def _row_fp_col_weights(n_vars: int) -> np.ndarray:
+    """Deterministic integer column weights in [1, 997] for exact chunk-invariant row fingerprinting."""
+    return (1 + ((np.arange(n_vars, dtype=np.uint64) * np.uint64(2654435761)) % np.uint64(997))).astype(np.float64)
+
+
+def _fingerprint_from_row_vecs(
+    n_obs: int,
+    n_vars: int,
+    nnz: int,
+    row_totals: np.ndarray,
+    row_colw: np.ndarray,
+) -> list:
+    """Build exact chunk-invariant row-order fingerprint from per-row totals and column-weighted sums."""
+    h = hashlib.blake2b(digest_size=16)
+    h.update(np.ascontiguousarray(row_totals, dtype=np.float64).tobytes())
+    h.update(np.ascontiguousarray(row_colw, dtype=np.float64).tobytes())
+    return [int(n_obs), int(n_vars), int(nnz), h.hexdigest()]
+
+
+def _csr_row_fingerprint(X_csr: sp.csr_matrix, row_totals: np.ndarray | None = None) -> list:
+    """O(nnz) row-order fingerprint (row totals + integer column-weighted row sums) invariant to chunking."""
+    N_r, G_r = int(X_csr.shape[0]), int(X_csr.shape[1])
+    nnz_r = int(X_csr.nnz)
+    rt = (
+        np.asarray(X_csr.sum(axis=1), dtype=np.float64).ravel()
+        if row_totals is None
+        else np.asarray(row_totals, dtype=np.float64).ravel()
+    )
+    col_w = _row_fp_col_weights(G_r)
+    rw = np.empty(N_r, dtype=np.float64)
+    for s0 in range(0, N_r, 4096):
+        e0 = min(N_r, s0 + 4096)
+        rw[s0:e0] = np.asarray(X_csr[s0:e0].dot(col_w), dtype=np.float64).ravel()
+    return _fingerprint_from_row_vecs(N_r, G_r, nnz_r, rt, rw)
 
 
 def _is_anndata(obj: Any) -> bool:
@@ -182,7 +219,7 @@ def _extract_aligned_empty_profile(
         any_em = False
         for s0 in range(0, n_emp, 32_768):
             e0 = min(n_emp, s0 + 32_768)
-            sub = _to_clean_csr(X_in[s0:e0])
+            sub = _to_clean_csr(X_in if (s0 == 0 and e0 == n_emp and sp.issparse(X_in)) else X_in[s0:e0])
             rt = np.asarray(sub.sum(axis=1)).ravel().astype(np.float64)
             fb_sum += np.asarray(sub.sum(axis=0)).ravel().astype(np.float64)
             fb_x2 += np.asarray(sub.power(2).sum(axis=0)).ravel().astype(np.float64)
@@ -326,13 +363,15 @@ class Meniscus:
         else:
             gene_sum = np.zeros(G_full, dtype=np.float64)
             cell_totals = np.zeros(N_full, dtype=np.float64)
+            bk_row_colw = np.zeros(N_full, dtype=np.float64)
+            bk_col_w = _row_fp_col_weights(G_full)
             bk_nz = 0
             bk_nni = 0
             bk_max = 0.0
             bk_all1 = True
             for s0 in range(0, N_full, 32_768):
                 e0 = min(N_full, s0 + 32_768)
-                sub = _to_clean_csr(X_src[s0:e0], check_non_int=False)
+                sub = _to_clean_csr(X_src if (s0 == 0 and e0 == N_full and sp.issparse(X_src)) else X_src[s0:e0], check_non_int=False)
                 nz_bk = sub.data[sub.data > 0.0]
                 if nz_bk.size > 0:
                     bk_nz += int(nz_bk.size)
@@ -343,6 +382,7 @@ class Meniscus:
                     bk_all1 = bk_all1 and (cm_bk == 1.0 and float(nz_bk.min()) == 1.0)
                 gene_sum += np.asarray(sub.sum(axis=0)).ravel().astype(np.float64)
                 cell_totals[s0:e0] = np.asarray(sub.sum(axis=1)).ravel().astype(np.float64)
+                bk_row_colw[s0:e0] = np.asarray(sub.dot(bk_col_w), dtype=np.float64).ravel()
             if bk_nz > 0:
                 if bk_nni > 0:
                     warnings.warn(
@@ -555,6 +595,12 @@ class Meniscus:
         self.var_names_ = np.asarray(adata.var_names, dtype=str) if is_ad else None
         self.theta_g_ = theta_g.detach()
         self.theta_full_ = theta_full
+        self.ambient_fraction_ = rho_i
+        self._fit_csr_fp_ = (
+            _fingerprint_from_row_vecs(N_full, G_full, bk_nz, cell_totals, bk_row_colw)
+            if is_backed
+            else (_csr_row_fingerprint(X_src, cell_totals) if sp.issparse(X_src) else None)
+        )
         self.gene_weight_ = gene_weight_full
         self.gene_significance_ = gene_sig_full
         self.gene_amplitude_ = gene_amp_full
@@ -903,6 +949,28 @@ class Meniscus:
 
         return X_csr, np.asarray(Z_use, dtype=np.float32), b_np, phi_use, gene_indices
 
+    def _resolve_denoise_ambient_fraction(self, data: Any, X_csr: sp.csr_matrix, Z: np.ndarray | None) -> np.ndarray | None:
+        """Resolve per-cell ambient fractions safely without positional mismatch on reordered/subset inputs.
+
+        When an explicit ``Z`` is supplied, always returns ``None`` so neighbor weights use effective
+        depth ``L_j`` alone. Otherwise, uses ``adata.obs['meniscus_ambient_fraction']`` whenever present
+        on an AnnData (invariant to any row shuffle, subset, or save/load); for raw CSR inputs (or
+        AnnData without that column), uses fitted ``ambient_fraction_`` only when the chunk-invariant
+        row-order fingerprint matches exactly, falling back to ``None`` (effective depth ``L_j`` alone).
+        """
+        if Z is not None:
+            return None
+        if _is_anndata(data) and "meniscus_ambient_fraction" in data.obs:
+            arr = np.asarray(data.obs["meniscus_ambient_fraction"], dtype=np.float64).ravel()
+            if arr.shape[0] == X_csr.shape[0] and bool(np.all(np.isfinite(arr))):
+                return arr
+        amb_fit = getattr(self, "ambient_fraction_", None)
+        fit_fp = getattr(self, "_fit_csr_fp_", None)
+        if amb_fit is not None and fit_fp is not None and len(amb_fit) == X_csr.shape[0]:
+            if _csr_row_fingerprint(X_csr) == fit_fp:
+                return np.asarray(amb_fit, dtype=np.float64)
+        return None
+
     def denoise(
         self,
         data: Any,
@@ -917,6 +985,11 @@ class Meniscus:
         chunk_rows: int = 2048,
     ) -> np.ndarray | tuple[sp.csr_matrix, np.ndarray]:
         """Compute 2-source per-gene LOMO reversible co-neighbor denoised expression rates.
+
+        Neighbor weights scale by clean effective molecules ``L_j * (1 - rho_j)`` when ``Z is None``
+        and matching ambient fractions are available (via ``adata.obs['meniscus_ambient_fraction']``
+        or exact row-order fingerprint match to the fitted matrix). Passing an explicit ``Z`` override
+        skips ambient weighting and uses effective depth ``L_j`` alone.
 
         When ``return_sparse_operator=True``, returns ``(K_loo, L)`` for ``N <= 100,000``
         (zero-diagonal leave-self-out reversible co-neighbor operator) and ``(P_1, L)``
@@ -939,6 +1012,7 @@ class Meniscus:
                 N_d = X_csr.shape[0]
                 return sp.csr_matrix((N_d, N_d), dtype=np.float32), L_row.astype(np.float32)
             return mu_out
+        amb_use = self._resolve_denoise_ambient_fraction(data, X_csr, Z)
         return denoise_adaptive_manifold_eb(
             X_csr,
             Z_use,
@@ -949,6 +1023,7 @@ class Meniscus:
             return_sparse_operator=return_sparse_operator,
             gene_indices=gene_indices,
             chunk_rows=chunk_rows,
+            ambient_fraction=amb_use,
         )
 
     def denoise_iter(
@@ -964,7 +1039,12 @@ class Meniscus:
         chunk_rows: int = 2048,
         axis: str = "cells",
     ) -> Iterator[tuple[int, int, np.ndarray]]:
-        """Stream 2-source LOMO denoised rates with bounded memory by cell slabs (axis='cells') or gene slabs (axis='genes')."""
+        """Stream 2-source LOMO denoised rates with bounded memory by cell slabs (axis='cells') or gene slabs (axis='genes').
+
+        When ``Z is None``, uses ``L_j * (1 - rho_j)`` neighbor weights if matching ambient
+        fractions are available via ``adata.obs['meniscus_ambient_fraction']`` or row-order
+        fingerprint match; passing an explicit ``Z`` skips ambient weighting (using ``L_j`` alone).
+        """
         X_csr, Z_use, b_np, phi_use, gene_indices = self._resolve_denoise_inputs(
             data, layer, batch_key, batch_idx, Z, genes, sample_key=sample_key, sample_idx=sample_idx
         )
@@ -986,6 +1066,7 @@ class Meniscus:
                     r1 = min(N_d, r0 + max(1, int(chunk_rows)))
                     yield r0, r1, (L_row[r0:r1, None] * p_sub[None, :]).astype(np.float32)
             return _gen_c()
+        amb_use = self._resolve_denoise_ambient_fraction(data, X_csr, Z)
         return denoise_adaptive_manifold_eb_iter(
             X_csr,
             Z_use,
@@ -996,6 +1077,7 @@ class Meniscus:
             gene_indices=gene_indices,
             chunk_rows=chunk_rows,
             axis=axis,
+            ambient_fraction=amb_use,
         )
 
     def save(self, path: str | pathlib.Path) -> pathlib.Path:
@@ -1013,7 +1095,7 @@ class Meniscus:
             return [[k, int(v), isinstance(k, int)] for k, v in m.items()]
 
         meta = {
-            "version": "0.8.1",
+            "version": "0.8.2",
             "emb_mode": str(self.spec_state_.get("emb_mode", "asinh_pearson")),
             "seed": int(self.seed),
             "n_vars_full": int(self.n_vars_full_),
@@ -1029,6 +1111,8 @@ class Meniscus:
             "sample_label_map": _enc_map(getattr(self, "sample_label_map_", self.batch_label_map_)),
             "sample_key": getattr(self, "sample_key_", None),
             "has_var_names": self.var_names_ is not None,
+            "has_ambient_fraction": getattr(self, "ambient_fraction_", None) is not None,
+            "fit_csr_fp": getattr(self, "_fit_csr_fp_", None),
         }
         arrays = {
             "meta_json": np.array(json.dumps(meta), dtype=np.str_),
@@ -1048,6 +1132,8 @@ class Meniscus:
         }
         if self.var_names_ is not None:
             arrays["var_names"] = np.asarray(self.var_names_, dtype=np.str_)
+        if getattr(self, "ambient_fraction_", None) is not None:
+            arrays["ambient_fraction"] = np.asarray(self.ambient_fraction_, dtype=np.float32)
         for attr_name, key_pfx in (("_ivf_z_ref_", "ivf_z"), ("_ivf_raw_ref_", "ivf_raw")):
             idx_obj = getattr(self, attr_name, None)
             if idx_obj is not None:
@@ -1097,6 +1183,8 @@ class Meniscus:
             m.var_names_ = np.asarray(data["var_names"], dtype=str) if meta.get("has_var_names") else None
             m.theta_g_ = torch.as_tensor(data["theta_g"], dtype=torch.float32, device=dev)
             m.theta_full_ = np.asarray(data["theta_full"], dtype=np.float32)
+            m.ambient_fraction_ = np.asarray(data["ambient_fraction"], dtype=np.float32) if "ambient_fraction" in data.files else None
+            m._fit_csr_fp_ = meta.get("fit_csr_fp")
             m.phi_b_ = np.asarray(data["phi_b"], dtype=np.float32)
             m.phi_s_ = np.asarray(data["phi_s"], dtype=np.float32)
             m.p_amb_ = torch.as_tensor(data["p_amb"], dtype=torch.float32, device=dev)

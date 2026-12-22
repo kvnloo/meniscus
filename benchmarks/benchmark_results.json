@@ -1,6 +1,6 @@
 {
-  "package_version": "0.8.1",
-  "version": "0.8.1",
+  "package_version": "0.8.2",
+  "version": "0.8.2",
   "v060_verified_runs": {
     "version": "0.6.0",
     "gpu": "NVIDIA H100 80GB HBM3",
@@ -7049,6 +7049,2123 @@
         "head": 0.1702,
         "higher_is_better": false,
         "null_class": "seed"
+      }
+    ]
+  },
+  "v082_verified_runs": {
+    "base_version": "0.8.1",
+    "base_sha": "881581e29a3f30eaa820277299b7fd163d5e3139",
+    "parent_sha": "a55e2c682d084b4e2b1ec249080c5e7d88ebaac2",
+    "head_version": "0.8.2",
+    "metrics": [
+      {
+        "name": "open.dbl.sc3_v3_nextgem_hgmm10k_dbl.auprc",
+        "base": 0.9797,
+        "head": 0.9797,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Next GEM barnyard doublets sc3v3nextgemhgmm10kdbl (AUPRC / F1)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "open.dbl.sc3_v3_nextgem_hgmm10k_dbl.f1",
+        "base": 0.8828,
+        "head": 0.8828,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Next GEM barnyard doublets sc3v3nextgemhgmm10kdbl (AUPRC / F1)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "open.dbl.gse152981_pbmc_hto_dbl.auprc",
+        "base": 0.5349,
+        "head": 0.5349,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "4-HTO cell hashing doublets gse152981pbmchtodbl (AUPRC / F1)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "open.dbl.gse152981_pbmc_hto_dbl.f1",
+        "base": 0.4278,
+        "head": 0.4278,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "4-HTO cell hashing doublets gse152981pbmchtodbl (AUPRC / F1)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "open.dbl.10x_hgmm_1k_v2_dbl.auprc",
+        "base": 1.0,
+        "head": 1.0,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Barnyard doublets 10xhgmm1kv2dbl (AUPRC / F1)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "open.dbl.10x_hgmm_1k_v2_dbl.f1",
+        "base": 0.4,
+        "head": 0.4,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Barnyard doublets 10xhgmm1kv2dbl (AUPRC / F1)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "open.dbl.stoeckius_cbmc_8k.auprc",
+        "base": 0.2107,
+        "head": 0.2107,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "CITE-seq doublets stoeckiuscbmc8k (AUPRC / F1)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "open.dbl.stoeckius_cbmc_8k.f1",
+        "base": 0.0841,
+        "head": 0.0841,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "CITE-seq doublets stoeckiuscbmc8k (AUPRC / F1)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "open.amb.sc3_v3_nextgem_hgmm10k.empty_rem",
+        "base": 95.37,
+        "head": 95.37,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Open ambient sc3v3nextgemhgmm10k (empty / de novo cross-sp rem)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "open.amb.sc3_v3_nextgem_hgmm10k.denovo_rem",
+        "base": 86.74,
+        "head": 86.74,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Open ambient sc3v3nextgemhgmm10k (empty / de novo cross-sp rem)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "open.amb.10x_e18_mouse_brain_multiome.empty_rem",
+        "base": 66.73,
+        "head": 66.73,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Open ambient 10xe18mousebrainmultiome (empty / de novo min100 rem)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "open.amb.10x_e18_mouse_brain_multiome.denovo_rem",
+        "base": 58.89,
+        "head": 58.89,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Open ambient 10xe18mousebrainmultiome (empty / de novo min100 rem)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "open.amb.10x_heart_10k_v3.empty_rem",
+        "base": 51.16,
+        "head": 51.16,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Open ambient 10xheart10kv3 (empty / de novo min100 rem)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "open.amb.10x_heart_10k_v3.denovo_rem",
+        "base": 52.84,
+        "head": 52.84,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Open ambient 10xheart10kv3 (empty / de novo min100 rem)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "open.amb.pt216_min100.20k_pbmc.empty_rem",
+        "base": 69.15,
+        "head": 69.16,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "note": "Paired PyTorch 2.16 min100 (_ambient.py unchanged)"
+      },
+      {
+        "name": "open.amb.pt216_min100.20k_pbmc.denovo_rem",
+        "base": 60.01,
+        "head": 60.01,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "note": "Paired PyTorch 2.16 min100 (_ambient.py unchanged)"
+      },
+      {
+        "name": "open.amb.pt216_min100.pbmc_5p.empty_rem",
+        "base": 55.35,
+        "head": 55.35,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "note": "Paired PyTorch 2.16 min100 (_ambient.py unchanged)"
+      },
+      {
+        "name": "open.amb.pt216_min100.pbmc_5p.denovo_rem",
+        "base": 56.85,
+        "head": 56.85,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "note": "Paired PyTorch 2.16 min100 (_ambient.py unchanged)"
+      },
+      {
+        "name": "open.mcv.pbmc5p.p05.pois_dev",
+        "base": 0.81872,
+        "head": 0.81856,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "MCV denoising 10xpbmc5pv2 matched-2k (p=0.9 / p=0.5 Poisson dev)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "open.mcv.pbmc5p.p05.mse_sqrt",
+        "base": 1.43693,
+        "head": 1.43667,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.pbmc5p.p05.cell_pearson_r",
+        "base": 0.83688,
+        "head": 0.83686,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.pbmc5p.p05.gene_pearson_r",
+        "base": 0.28468,
+        "head": 0.2848,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.pbmc5p.p05.full.pois_dev",
+        "base": 0.8185,
+        "head": 0.81848,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.pbmc5p.p05.full.mse_sqrt",
+        "base": 1.43826,
+        "head": 1.43866,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.pbmc5p.p05.full.cell_pearson_r",
+        "base": 0.83679,
+        "head": 0.8367,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.pbmc5p.p05.full.gene_pearson_r",
+        "base": 0.28602,
+        "head": 0.2859,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.pbmc5p.p09.pois_dev",
+        "base": 0.40983,
+        "head": 0.40979,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "MCV denoising 10xpbmc5pv2 matched-2k (p=0.9 / p=0.5 Poisson dev)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "open.mcv.pbmc5p.p09.mse_sqrt",
+        "base": 2.96415,
+        "head": 2.96396,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.pbmc5p.p09.cell_pearson_r",
+        "base": 0.71293,
+        "head": 0.71292,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.pbmc5p.p09.gene_pearson_r",
+        "base": 0.16681,
+        "head": 0.16686,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.pbmc5p.p09.full.pois_dev",
+        "base": 0.40969,
+        "head": 0.40968,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.pbmc5p.p09.full.mse_sqrt",
+        "base": 2.96495,
+        "head": 2.9651,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.pbmc5p.p09.full.cell_pearson_r",
+        "base": 0.71283,
+        "head": 0.71278,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.pbmc5p.p09.full.gene_pearson_r",
+        "base": 0.16792,
+        "head": 0.16788,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.neuron10k.p05.pois_dev",
+        "base": 0.92744,
+        "head": 0.92785,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "MCV denoising 10xneuron10kv3 matched-2k (p=0.9 / p=0.5 Poisson dev)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "open.mcv.neuron10k.p05.mse_sqrt",
+        "base": 1.72722,
+        "head": 1.72763,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.neuron10k.p05.cell_pearson_r",
+        "base": 0.77009,
+        "head": 0.76989,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.neuron10k.p05.gene_pearson_r",
+        "base": 0.31758,
+        "head": 0.31672,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.neuron10k.p05.full.pois_dev",
+        "base": 0.92883,
+        "head": 0.9295,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.neuron10k.p05.full.mse_sqrt",
+        "base": 1.73743,
+        "head": 1.73875,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.neuron10k.p05.full.cell_pearson_r",
+        "base": 0.76924,
+        "head": 0.76889,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.neuron10k.p05.full.gene_pearson_r",
+        "base": 0.31357,
+        "head": 0.31233,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.neuron10k.p09.pois_dev",
+        "base": 0.52179,
+        "head": 0.52186,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "MCV denoising 10xneuron10kv3 matched-2k (p=0.9 / p=0.5 Poisson dev)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "open.mcv.neuron10k.p09.mse_sqrt",
+        "base": 3.65337,
+        "head": 3.65368,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.neuron10k.p09.cell_pearson_r",
+        "base": 0.61693,
+        "head": 0.61681,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.neuron10k.p09.gene_pearson_r",
+        "base": 0.17887,
+        "head": 0.17844,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.neuron10k.p09.full.pois_dev",
+        "base": 0.52212,
+        "head": 0.52228,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.neuron10k.p09.full.mse_sqrt",
+        "base": 3.66513,
+        "head": 3.66658,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.neuron10k.p09.full.cell_pearson_r",
+        "base": 0.61612,
+        "head": 0.61584,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.mcv.neuron10k.p09.full.gene_pearson_r",
+        "base": 0.17697,
+        "head": 0.17611,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.hgmm1k.denoise_raw_112k_wall_s",
+        "base": 4.91,
+        "head": 1.14,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "hgmm1kv3 112k-gene denoise() wall (raw / clean) & mouse p99 (raw / clean)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "open.hgmm1k.denoise_clean_112k_wall_s",
+        "base": 4.91,
+        "head": 1.1,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "hgmm1kv3 112k-gene denoise() wall (raw / clean) & mouse p99 (raw / clean)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "open.hgmm1k.mouse_p99_raw_pct",
+        "base": 12.28,
+        "head": 7.75,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "hgmm1kv3 112k-gene denoise() wall (raw / clean) & mouse p99 (raw / clean)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "open.hgmm1k.mouse_p99_clean_pct",
+        "base": 4.22,
+        "head": 2.74,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "hgmm1kv3 112k-gene denoise() wall (raw / clean) & mouse p99 (raw / clean)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 3
+      },
+      {
+        "name": "open.hgmm1k.mouse_gt5_raw_n",
+        "base": 15,
+        "head": 10,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.hgmm1k.mouse_gt5_clean_n",
+        "base": 4,
+        "head": 3,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.hgmm1k.human_p99_raw_pct",
+        "base": 2.023,
+        "head": 1.762,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.hgmm1k.human_p99_clean_pct",
+        "base": 0.796,
+        "head": 0.468,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799"
+      },
+      {
+        "name": "open.kang3x.knn15_same",
+        "base": 0.5827,
+        "head": 0.5827,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Kang 3x structured thinning (kNN-15 same / LinProbe AUROC / unit-Z AUROC)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "open.kang3x.auroc_Z",
+        "base": 0.5856,
+        "head": 0.5856,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Kang 3x structured thinning (kNN-15 same / LinProbe AUROC / unit-Z AUROC)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "open.kang3x.auroc_unitZ",
+        "base": 0.6423,
+        "head": 0.6423,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Kang 3x structured thinning (kNN-15 same / LinProbe AUROC / unit-Z AUROC)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "open.scib.parse_10x_organoid.bio",
+        "base": 0.6149,
+        "head": 0.6149,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "parse10xorganoid",
+        "readme_col": "v0.8.2 Bio",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.parse_10x_organoid.batch",
+        "base": 0.8015,
+        "head": 0.8015,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "parse10xorganoid",
+        "readme_col": "v0.8.2 Batch",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.parse_10x_organoid.total",
+        "base": 0.6896,
+        "head": 0.6896,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "parse10xorganoid",
+        "readme_col": "v0.8.2 Total",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.wilk_seqwell_covid.bio",
+        "base": 0.6462,
+        "head": 0.6462,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "wilkseqwellcovid",
+        "readme_col": "v0.8.2 Bio",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.wilk_seqwell_covid.batch",
+        "base": 0.6463,
+        "head": 0.6463,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "wilkseqwellcovid",
+        "readme_col": "v0.8.2 Batch",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.wilk_seqwell_covid.total",
+        "base": 0.6462,
+        "head": 0.6462,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "wilkseqwellcovid",
+        "readme_col": "v0.8.2 Total",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.kang_ifnb_clean.bio",
+        "base": 0.7704,
+        "head": 0.7704,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "kangifnbclean",
+        "readme_col": "v0.8.2 Bio",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.kang_ifnb_clean.batch",
+        "base": 0.824,
+        "head": 0.824,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "kangifnbclean",
+        "readme_col": "v0.8.2 Batch",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.kang_ifnb_clean.total",
+        "base": 0.7918,
+        "head": 0.7918,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "kangifnbclean",
+        "readme_col": "v0.8.2 Total",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.op_dkd_kidney.bio",
+        "base": 0.7506,
+        "head": 0.7505,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "opdkdkidney",
+        "readme_col": "v0.8.2 Bio",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.op_dkd_kidney.batch",
+        "base": 0.6369,
+        "head": 0.6372,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "opdkdkidney",
+        "readme_col": "v0.8.2 Batch",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.op_dkd_kidney.total",
+        "base": 0.7051,
+        "head": 0.7052,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "opdkdkidney",
+        "readme_col": "v0.8.2 Total",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.kidney_multiome_obstruction.bio",
+        "base": 0.8062,
+        "head": 0.8062,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "kidneymultiomeobstruction",
+        "readme_col": "v0.8.2 Bio",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.kidney_multiome_obstruction.batch",
+        "base": 0.5832,
+        "head": 0.5832,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "kidneymultiomeobstruction",
+        "readme_col": "v0.8.2 Batch",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.kidney_multiome_obstruction.total",
+        "base": 0.717,
+        "head": 0.717,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "kidneymultiomeobstruction",
+        "readme_col": "v0.8.2 Total",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.tms_aging_pancreas_10x.bio",
+        "base": 0.8403,
+        "head": 0.8403,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "tmsagingpancreas10x",
+        "readme_col": "v0.8.2 Bio",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.tms_aging_pancreas_10x.batch",
+        "base": 0.6892,
+        "head": 0.6892,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "tmsagingpancreas10x",
+        "readme_col": "v0.8.2 Batch",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.tms_aging_pancreas_10x.total",
+        "base": 0.7799,
+        "head": 0.7799,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "tmsagingpancreas10x",
+        "readme_col": "v0.8.2 Total",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.tms_aging_muscle_ss2.bio",
+        "base": 0.8193,
+        "head": 0.8193,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "tmsagingmuscless2",
+        "readme_col": "v0.8.2 Bio",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.tms_aging_muscle_ss2.batch",
+        "base": 0.6778,
+        "head": 0.6778,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "tmsagingmuscless2",
+        "readme_col": "v0.8.2 Batch",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.tms_aging_muscle_ss2.total",
+        "base": 0.7627,
+        "head": 0.7627,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "tmsagingmuscless2",
+        "readme_col": "v0.8.2 Total",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.scib_human_lung.bio",
+        "base": 0.7042,
+        "head": 0.7042,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "scibhumanlung",
+        "readme_col": "v0.8.2 Bio",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.scib_human_lung.batch",
+        "base": 0.5712,
+        "head": 0.5712,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "scibhumanlung",
+        "readme_col": "v0.8.2 Batch",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.scib_human_lung.total",
+        "base": 0.651,
+        "head": 0.651,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "scibhumanlung",
+        "readme_col": "v0.8.2 Total",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.scib_immune_hum_mou.bio",
+        "base": 0.6078,
+        "head": 0.6078,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "scibimmunehummou",
+        "readme_col": "v0.8.2 Bio",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.scib_immune_hum_mou.batch",
+        "base": 0.4718,
+        "head": 0.4718,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "scibimmunehummou",
+        "readme_col": "v0.8.2 Batch",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.scib_immune_hum_mou.total",
+        "base": 0.5534,
+        "head": 0.5534,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "scibimmunehummou",
+        "readme_col": "v0.8.2 Total",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.clean_7.bio",
+        "base": 0.7497,
+        "head": 0.7497,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Clean-Integer Mean (7)",
+        "readme_col": "v0.8.2 Bio",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.clean_7.batch",
+        "base": 0.6941,
+        "head": 0.6942,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Clean-Integer Mean (7)",
+        "readme_col": "v0.8.2 Batch",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.clean_7.total",
+        "base": 0.7275,
+        "head": 0.7275,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Clean-Integer Mean (7)",
+        "readme_col": "v0.8.2 Total",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.all_9.bio",
+        "base": 0.7289,
+        "head": 0.7289,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "All-9 Open Mean",
+        "readme_col": "v0.8.2 Bio",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.all_9.batch",
+        "base": 0.6558,
+        "head": 0.6558,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "All-9 Open Mean",
+        "readme_col": "v0.8.2 Batch",
+        "readme_index": 0
+      },
+      {
+        "name": "open.scib.all_9.total",
+        "base": 0.6996,
+        "head": 0.6996,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "All-9 Open Mean",
+        "readme_col": "v0.8.2 Total",
+        "readme_index": 0
+      },
+      {
+        "name": "doublets.HMEC-orig-MULTI.auroc",
+        "base": 0.7863,
+        "head": 0.7863,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "HMEC-orig-MULTI",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.7862, 0.7863], v0.8.2 [0.7863, 0.7863]"
+      },
+      {
+        "name": "doublets.HMEC-orig-MULTI.auprc",
+        "base": 0.4937,
+        "head": 0.4936,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "HMEC-orig-MULTI",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.4937, 0.4936], v0.8.2 [0.4936, 0.4936]"
+      },
+      {
+        "name": "doublets.HMEC-orig-MULTI.f1",
+        "base": 0.3352,
+        "head": 0.3349,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "HMEC-orig-MULTI",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.3355, 0.3349], v0.8.2 [0.3349, 0.3349]"
+      },
+      {
+        "name": "doublets.HMEC-orig-MULTI.brier",
+        "base": 0.0915,
+        "head": 0.0915,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "HMEC-orig-MULTI",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.0915, 0.0915], v0.8.2 [0.0915, 0.0915]"
+      },
+      {
+        "name": "doublets.cline-ch.auroc",
+        "base": 0.6209,
+        "head": 0.6209,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "cline-ch",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.6209, 0.6209], v0.8.2 [0.6209, 0.6209]"
+      },
+      {
+        "name": "doublets.cline-ch.auprc",
+        "base": 0.4255,
+        "head": 0.4255,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "cline-ch",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.4255, 0.4255], v0.8.2 [0.4255, 0.4255]"
+      },
+      {
+        "name": "doublets.cline-ch.f1",
+        "base": 0.2827,
+        "head": 0.2827,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "cline-ch",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.2827, 0.2827], v0.8.2 [0.2827, 0.2827]"
+      },
+      {
+        "name": "doublets.cline-ch.brier",
+        "base": 0.1446,
+        "head": 0.1446,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "cline-ch",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.1446, 0.1446], v0.8.2 [0.1446, 0.1446]"
+      },
+      {
+        "name": "doublets.hm-6k.auroc",
+        "base": 0.9993,
+        "head": 0.9993,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "hm-6k",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.9993, 0.9993], v0.8.2 [0.9993, 0.9993]"
+      },
+      {
+        "name": "doublets.hm-6k.auprc",
+        "base": 0.9763,
+        "head": 0.9763,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "hm-6k",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.9763, 0.9763], v0.8.2 [0.9763, 0.9763]"
+      },
+      {
+        "name": "doublets.hm-6k.f1",
+        "base": 0.8586,
+        "head": 0.8586,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "hm-6k",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.8586, 0.8586], v0.8.2 [0.8586, 0.8586]"
+      },
+      {
+        "name": "doublets.hm-6k.brier",
+        "base": 0.0071,
+        "head": 0.0071,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "hm-6k",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.0071, 0.0071], v0.8.2 [0.0071, 0.0071]"
+      },
+      {
+        "name": "doublets.nuc-MULTI.auroc",
+        "base": 0.8098,
+        "head": 0.8098,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "nuc-MULTI",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.8098, 0.8098], v0.8.2 [0.8098, 0.8098]"
+      },
+      {
+        "name": "doublets.nuc-MULTI.auprc",
+        "base": 0.4838,
+        "head": 0.4838,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "nuc-MULTI",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.4838, 0.4838], v0.8.2 [0.4838, 0.4838]"
+      },
+      {
+        "name": "doublets.nuc-MULTI.f1",
+        "base": 0.4596,
+        "head": 0.4596,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "nuc-MULTI",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.4596, 0.4596], v0.8.2 [0.4596, 0.4596]"
+      },
+      {
+        "name": "doublets.nuc-MULTI.brier",
+        "base": 0.0658,
+        "head": 0.0658,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "nuc-MULTI",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.0658, 0.0658], v0.8.2 [0.0658, 0.0658]"
+      },
+      {
+        "name": "doublets.pbmc-1A-dm.auroc",
+        "base": 0.8398,
+        "head": 0.8398,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-1A-dm",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.8398, 0.8398], v0.8.2 [0.8398, 0.8398]"
+      },
+      {
+        "name": "doublets.pbmc-1A-dm.auprc",
+        "base": 0.5421,
+        "head": 0.5421,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-1A-dm",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.5421, 0.5421], v0.8.2 [0.5421, 0.5421]"
+      },
+      {
+        "name": "doublets.pbmc-1A-dm.f1",
+        "base": 0.6099,
+        "head": 0.6099,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-1A-dm",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.6099, 0.6099], v0.8.2 [0.6099, 0.6099]"
+      },
+      {
+        "name": "doublets.pbmc-1A-dm.brier",
+        "base": 0.0237,
+        "head": 0.0237,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-1A-dm",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.0237, 0.0237], v0.8.2 [0.0237, 0.0237]"
+      },
+      {
+        "name": "doublets.pbmc-1C-dm.auroc",
+        "base": 0.8618,
+        "head": 0.8618,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-1C-dm",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.8618, 0.8618], v0.8.2 [0.8618, 0.8618]"
+      },
+      {
+        "name": "doublets.pbmc-1C-dm.auprc",
+        "base": 0.608,
+        "head": 0.608,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-1C-dm",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.608, 0.608], v0.8.2 [0.608, 0.608]"
+      },
+      {
+        "name": "doublets.pbmc-1C-dm.f1",
+        "base": 0.648,
+        "head": 0.648,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-1C-dm",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.648, 0.648], v0.8.2 [0.648, 0.648]"
+      },
+      {
+        "name": "doublets.pbmc-1C-dm.brier",
+        "base": 0.0329,
+        "head": 0.0329,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-1C-dm",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.0329, 0.0329], v0.8.2 [0.0329, 0.0329]"
+      },
+      {
+        "name": "doublets.pbmc-ch.auroc",
+        "base": 0.8651,
+        "head": 0.8651,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-ch",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.8651, 0.8651], v0.8.2 [0.8651, 0.8651]"
+      },
+      {
+        "name": "doublets.pbmc-ch.auprc",
+        "base": 0.6793,
+        "head": 0.6793,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-ch",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.6793, 0.6793], v0.8.2 [0.6793, 0.6793]"
+      },
+      {
+        "name": "doublets.pbmc-ch.f1",
+        "base": 0.6062,
+        "head": 0.6062,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-ch",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.6062, 0.6062], v0.8.2 [0.6062, 0.6062]"
+      },
+      {
+        "name": "doublets.pbmc-ch.brier",
+        "base": 0.0825,
+        "head": 0.0825,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-ch",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.0825, 0.0825], v0.8.2 [0.0825, 0.0825]"
+      },
+      {
+        "name": "doublets.pdx-MULTI.auroc",
+        "base": 0.7361,
+        "head": 0.7361,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pdx-MULTI",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.7361, 0.7361], v0.8.2 [0.7361, 0.7361]"
+      },
+      {
+        "name": "doublets.pdx-MULTI.auprc",
+        "base": 0.4318,
+        "head": 0.4318,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pdx-MULTI",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.4318, 0.4318], v0.8.2 [0.4318, 0.4318]"
+      },
+      {
+        "name": "doublets.pdx-MULTI.f1",
+        "base": 0.3489,
+        "head": 0.3489,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pdx-MULTI",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.3489, 0.3489], v0.8.2 [0.3489, 0.3489]"
+      },
+      {
+        "name": "doublets.pdx-MULTI.brier",
+        "base": 0.091,
+        "head": 0.091,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pdx-MULTI",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.091, 0.091], v0.8.2 [0.091, 0.091]"
+      },
+      {
+        "name": "doublets.HEK-HMEC-MULTI.auroc",
+        "base": 0.8142,
+        "head": 0.8142,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "HEK-HMEC-MULTI",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.8142, 0.8142], v0.8.2 [0.8142, 0.8142]"
+      },
+      {
+        "name": "doublets.HEK-HMEC-MULTI.auprc",
+        "base": 0.4928,
+        "head": 0.4928,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "HEK-HMEC-MULTI",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.4928, 0.4928], v0.8.2 [0.4928, 0.4928]"
+      },
+      {
+        "name": "doublets.HEK-HMEC-MULTI.f1",
+        "base": 0.5428,
+        "head": 0.5428,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "HEK-HMEC-MULTI",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.5428, 0.5428], v0.8.2 [0.5428, 0.5428]"
+      },
+      {
+        "name": "doublets.HEK-HMEC-MULTI.brier",
+        "base": 0.0349,
+        "head": 0.0349,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "HEK-HMEC-MULTI",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.0349, 0.0349], v0.8.2 [0.0349, 0.0349]"
+      },
+      {
+        "name": "doublets.HMEC-rep-MULTI.auroc",
+        "base": 0.7421,
+        "head": 0.7421,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "HMEC-rep-MULTI",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.7421, 0.7421], v0.8.2 [0.7421, 0.7421]"
+      },
+      {
+        "name": "doublets.HMEC-rep-MULTI.auprc",
+        "base": 0.6367,
+        "head": 0.6367,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "HMEC-rep-MULTI",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.6367, 0.6367], v0.8.2 [0.6367, 0.6367]"
+      },
+      {
+        "name": "doublets.HMEC-rep-MULTI.f1",
+        "base": 0.2955,
+        "head": 0.2955,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "HMEC-rep-MULTI",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.2955, 0.2955], v0.8.2 [0.2955, 0.2955]"
+      },
+      {
+        "name": "doublets.HMEC-rep-MULTI.brier",
+        "base": 0.2003,
+        "head": 0.2003,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "HMEC-rep-MULTI",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.2003, 0.2003], v0.8.2 [0.2003, 0.2003]"
+      },
+      {
+        "name": "doublets.J293t-dm.auroc",
+        "base": 0.6057,
+        "head": 0.6057,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "J293t-dm",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.6057, 0.6057], v0.8.2 [0.6057, 0.6057]"
+      },
+      {
+        "name": "doublets.J293t-dm.auprc",
+        "base": 0.2436,
+        "head": 0.2436,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "J293t-dm",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.2436, 0.2436], v0.8.2 [0.2436, 0.2436]"
+      },
+      {
+        "name": "doublets.J293t-dm.f1",
+        "base": 0.2222,
+        "head": 0.2222,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "J293t-dm",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.2222, 0.2222], v0.8.2 [0.2222, 0.2222]"
+      },
+      {
+        "name": "doublets.J293t-dm.brier",
+        "base": 0.0751,
+        "head": 0.0751,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "J293t-dm",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.0751, 0.0751], v0.8.2 [0.0751, 0.0751]"
+      },
+      {
+        "name": "doublets.hm-12k.auroc",
+        "base": 0.9981,
+        "head": 0.9981,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "hm-12k",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.9981, 0.9981], v0.8.2 [0.9981, 0.9981]"
+      },
+      {
+        "name": "doublets.hm-12k.auprc",
+        "base": 0.9694,
+        "head": 0.9694,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "hm-12k",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.9694, 0.9694], v0.8.2 [0.9694, 0.9694]"
+      },
+      {
+        "name": "doublets.hm-12k.f1",
+        "base": 0.8916,
+        "head": 0.8916,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "hm-12k",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.8916, 0.8916], v0.8.2 [0.8916, 0.8916]"
+      },
+      {
+        "name": "doublets.hm-12k.brier",
+        "base": 0.0134,
+        "head": 0.0134,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "hm-12k",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.0134, 0.0134], v0.8.2 [0.0134, 0.0134]"
+      },
+      {
+        "name": "doublets.mkidney-ch.auroc",
+        "base": 0.7078,
+        "head": 0.7082,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "mkidney-ch",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.7078, 0.7079], v0.8.2 [0.7083, 0.708]"
+      },
+      {
+        "name": "doublets.mkidney-ch.auprc",
+        "base": 0.6029,
+        "head": 0.6031,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "mkidney-ch",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.603, 0.6028], v0.8.2 [0.6033, 0.6029]"
+      },
+      {
+        "name": "doublets.mkidney-ch.f1",
+        "base": 0.3961,
+        "head": 0.3963,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "mkidney-ch",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.3957, 0.3964], v0.8.2 [0.3963, 0.3964]"
+      },
+      {
+        "name": "doublets.mkidney-ch.brier",
+        "base": 0.2301,
+        "head": 0.2301,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "mkidney-ch",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.2302, 0.2301], v0.8.2 [0.2301, 0.2301]"
+      },
+      {
+        "name": "doublets.pbmc-1B-dm.auroc",
+        "base": 0.8416,
+        "head": 0.8416,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-1B-dm",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.8416, 0.8416], v0.8.2 [0.8416, 0.8416]"
+      },
+      {
+        "name": "doublets.pbmc-1B-dm.auprc",
+        "base": 0.4688,
+        "head": 0.4688,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-1B-dm",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.4688, 0.4688], v0.8.2 [0.4688, 0.4688]"
+      },
+      {
+        "name": "doublets.pbmc-1B-dm.f1",
+        "base": 0.5289,
+        "head": 0.5289,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-1B-dm",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.5289, 0.5289], v0.8.2 [0.5289, 0.5289]"
+      },
+      {
+        "name": "doublets.pbmc-1B-dm.brier",
+        "base": 0.0281,
+        "head": 0.0281,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-1B-dm",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.0281, 0.0281], v0.8.2 [0.0281, 0.0281]"
+      },
+      {
+        "name": "doublets.pbmc-2ctrl-dm.auroc",
+        "base": 0.9358,
+        "head": 0.9358,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-2ctrl-dm",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.9358, 0.9358], v0.8.2 [0.9358, 0.9358]"
+      },
+      {
+        "name": "doublets.pbmc-2ctrl-dm.auprc",
+        "base": 0.7004,
+        "head": 0.7004,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-2ctrl-dm",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.7004, 0.7004], v0.8.2 [0.7004, 0.7004]"
+      },
+      {
+        "name": "doublets.pbmc-2ctrl-dm.f1",
+        "base": 0.6891,
+        "head": 0.6891,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-2ctrl-dm",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.6891, 0.6891], v0.8.2 [0.6891, 0.6891]"
+      },
+      {
+        "name": "doublets.pbmc-2ctrl-dm.brier",
+        "base": 0.0499,
+        "head": 0.0499,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-2ctrl-dm",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.0499, 0.0499], v0.8.2 [0.0499, 0.0499]"
+      },
+      {
+        "name": "doublets.pbmc-2stim-dm.auroc",
+        "base": 0.934,
+        "head": 0.934,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-2stim-dm",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.934, 0.934], v0.8.2 [0.934, 0.934]"
+      },
+      {
+        "name": "doublets.pbmc-2stim-dm.auprc",
+        "base": 0.6885,
+        "head": 0.6885,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-2stim-dm",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.6885, 0.6885], v0.8.2 [0.6885, 0.6885]"
+      },
+      {
+        "name": "doublets.pbmc-2stim-dm.f1",
+        "base": 0.6865,
+        "head": 0.6865,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-2stim-dm",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.6865, 0.6865], v0.8.2 [0.6865, 0.6865]"
+      },
+      {
+        "name": "doublets.pbmc-2stim-dm.brier",
+        "base": 0.0529,
+        "head": 0.0529,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "pbmc-2stim-dm",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.0529, 0.0529], v0.8.2 [0.0529, 0.0529]"
+      },
+      {
+        "name": "doublets.xili_16_mean.auroc",
+        "base": 0.8186,
+        "head": 0.8187,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "All-16 Mean",
+        "readme_col": "v0.8.2 AUROC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.818644, 0.818656], v0.8.2 [0.818681, 0.818662]"
+      },
+      {
+        "name": "doublets.xili_16_mean.auprc",
+        "base": 0.5902,
+        "head": 0.5902,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "All-16 Mean",
+        "readme_col": "v0.8.2 AUPRC",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.590231, 0.590213], v0.8.2 [0.590244, 0.590219]"
+      },
+      {
+        "name": "doublets.xili_16_mean.f1",
+        "base": 0.5251,
+        "head": 0.5251,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "All-16 Mean",
+        "readme_col": "v0.8.2 F1",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.525106, 0.525112], v0.8.2 [0.525106, 0.525112]"
+      },
+      {
+        "name": "doublets.xili_16_mean.brier",
+        "base": 0.0765,
+        "head": 0.0765,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "All-16 Mean",
+        "readme_col": "v0.8.2 Brier",
+        "readme_index": 0,
+        "note": "2x paired shipped-wheel runs: v0.8.1 [0.076494, 0.076487], v0.8.2 [0.076487, 0.076487]"
+      },
+      {
+        "name": "null.class1.pbmc5p_poisson.K_raw",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "null_class": "depth",
+        "readme_row": "Class 1 depth nulls: pbmc5p Poisson / depthramp10x / nb25 / nb40 (Kraw > 0)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "null.class1.depth_ramp_10x.K_raw",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "null_class": "depth",
+        "readme_row": "Class 1 depth nulls: pbmc5p Poisson / depthramp10x / nb25 / nb40 (Kraw > 0)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "null.class1.nb25.fp",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "null_class": "depth",
+        "readme_row": "Class 1 depth nulls: pbmc5p Poisson / depthramp10x / nb25 / nb40 (Kraw > 0)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "null.class1.nb40.fp",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "null_class": "depth",
+        "readme_row": "Class 1 depth nulls: pbmc5p Poisson / depthramp10x / nb25 / nb40 (Kraw > 0)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 3
+      },
+      {
+        "name": "null.class1.thin5x_pbmc5p.spearman_r",
+        "base": 0.4213,
+        "head": 0.4213,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "null_class": "depth",
+        "readme_row": "Class 1 open-tier multitypepbmc5pthin5x Spearman r",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "null.class2.col_shuffle.knn15",
+        "base": 1.0,
+        "head": 1.0,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "null_class": "shuffle",
+        "readme_row": "Class 2 col-shuffle 10xpbmc5pv2 (kNN-15 / flips)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "null.class2.col_shuffle.flips",
+        "base": 11,
+        "head": 11,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "null_class": "shuffle",
+        "readme_row": "Class 2 col-shuffle 10xpbmc5pv2 (kNN-15 / flips)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "null.class2.row_shuffle.knn15",
+        "base": 1.0,
+        "head": 1.0,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "null_class": "shuffle",
+        "readme_row": "Class 2 row-shuffle 10xpbmc5pv2 (kNN-15 / flips)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "null.class2.row_shuffle.flips",
+        "base": 14,
+        "head": 14,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "null_class": "shuffle",
+        "readme_row": "Class 2 row-shuffle 10xpbmc5pv2 (kNN-15 / flips)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "null.class3.5seed_pbmc5p.min_knn15",
+        "base": 1.0,
+        "head": 1.0,
+        "higher_is_better": true,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "null_class": "seed",
+        "seeds": 5,
+        "readme_row": "Class 3 5-seed 10xpbmc5pv2 (min kNN-15 / union flips)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "null.class3.5seed_pbmc5p.union_flip_pct",
+        "base": 4.66,
+        "head": 4.66,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "null_class": "seed",
+        "seeds": 5,
+        "readme_row": "Class 3 5-seed 10xpbmc5pv2 (min kNN-15 / union flips)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "null.class3.5seed_hmec_rep.union_flip_pct",
+        "base": 17.13,
+        "head": 17.16,
+        "higher_is_better": false,
+        "measured_on_sha": "4cb04a7c858182e463808645624d59cb64aaab07",
+        "null_class": "seed",
+        "seeds": 5,
+        "readme_row": "Class 3 HMEC-rep-MULTI 5-seed union flips (PyTorch 2.8)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "null.class4.role_swap.max_abs_dprob",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "null_class": "role_swap",
+        "readme_row": "Class 4 batch role-swap max abs delta prob (open null4)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "null.class5.struct17k_5k.K_raw",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "null_class": "structureless",
+        "n": 5000,
+        "size": 5000,
+        "readme_row": "Class 5 structureless 17k-gene 5k / 20k / 60k (Kraw / false dbl via Kstar=0 switch)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "null.class5.struct17k_20k.K_raw",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "null_class": "structureless",
+        "n": 20000,
+        "size": 20000,
+        "readme_row": "Class 5 structureless 17k-gene 5k / 20k / 60k (Kraw / false dbl via Kstar=0 switch)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "null.class5.struct17k_60k.K_raw",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "null_class": "structureless",
+        "n": 60000,
+        "size": 60000,
+        "sizes": [
+          5000,
+          20000,
+          60000
+        ],
+        "readme_row": "Class 5 structureless 17k-gene 5k / 20k / 60k (Kraw / false dbl via Kstar=0 switch)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "null.class5.struct17k_5k.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "null_class": "structureless",
+        "n": 5000
+      },
+      {
+        "name": "null.class5.struct17k_20k.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "null_class": "structureless",
+        "n": 20000
+      },
+      {
+        "name": "null.class5.struct17k_60k.false_dbl",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "null_class": "structureless",
+        "n": 60000
+      },
+      {
+        "name": "repeat.pt28.sc3_dbl.4x_flip_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "measured_on_sha": "4cb04a7c858182e463808645624d59cb64aaab07",
+        "readme_row": "4x same-seed PyTorch 2.8.0+cu128 paired (sc3dbl / htodbl / pbmc5p flips, 0 warn)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "repeat.pt28.hto_dbl.4x_flip_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "measured_on_sha": "4cb04a7c858182e463808645624d59cb64aaab07",
+        "readme_row": "4x same-seed PyTorch 2.8.0+cu128 paired (sc3dbl / htodbl / pbmc5p flips, 0 warn)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "repeat.pt28.pbmc5p.4x_flips",
+        "base": 0,
+        "head": 0,
+        "higher_is_better": false,
+        "measured_on_sha": "4cb04a7c858182e463808645624d59cb64aaab07",
+        "readme_row": "4x same-seed PyTorch 2.8.0+cu128 paired (sc3dbl / htodbl / pbmc5p flips, 0 warn)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "repeat.pt216.sc3_8x.flip_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "measured_on_sha": "4cb04a7c858182e463808645624d59cb64aaab07",
+        "readme_row": "Same-seed PyTorch 2.16 (8x sc3 / 4x hto / 4x pbmc5p s0 & s4)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "repeat.pt216.hto_4x.flip_pct",
+        "base": 0.55,
+        "head": 0.55,
+        "higher_is_better": false,
+        "measured_on_sha": "4cb04a7c858182e463808645624d59cb64aaab07",
+        "readme_row": "Same-seed PyTorch 2.16 (8x sc3 / 4x hto / 4x pbmc5p s0 & s4)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "repeat.pt216.pbmc5p_s0.flip_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "measured_on_sha": "4cb04a7c858182e463808645624d59cb64aaab07",
+        "readme_row": "Same-seed PyTorch 2.16 (8x sc3 / 4x hto / 4x pbmc5p s0 & s4)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "repeat.pt216.pbmc5p_s4.flip_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "measured_on_sha": "4cb04a7c858182e463808645624d59cb64aaab07",
+        "readme_row": "Same-seed PyTorch 2.16 (8x sc3 / 4x hto / 4x pbmc5p s0 & s4)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 3
+      },
+      {
+        "name": "weak.20t_3x.pur15",
+        "base": 0.387,
+        "head": 0.387,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "Weak-signal controls: 20t 3x pur15 / 30t 4x pur15 / 300g 10t",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "weak.30t_4x.pur15",
+        "base": 0.559,
+        "head": 0.559,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "Weak-signal controls: 20t 3x pur15 / 30t 4x pur15 / 300g 10t",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "weak.300g_10t.pur15",
+        "base": 1.0,
+        "head": 1.0,
+        "higher_is_better": true,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "Weak-signal controls: 20t 3x pur15 / 30t 4x pur15 / 300g 10t",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 2
+      },
+      {
+        "name": "scale.pt28.stream_40kx12k.vram_gib",
+        "base": 1.32,
+        "head": 1.05,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "40k x 12k denoiseiter(axis='cells') VRAM & dense wall (PyTorch 2.8)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "scale.pt28.dense_40kx12k.wall_s",
+        "base": 6.57,
+        "head": 11.68,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "40k x 12k denoiseiter(axis='cells') VRAM & dense wall (PyTorch 2.8)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1,
+        "note": "Indexed column writes in dense nz_only path when all 12k genes are expressed"
+      },
+      {
+        "name": "scale.pt216.denoise_105kx12k_expr.wall_s",
+        "base": 19.4,
+        "head": 32.1,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "note": "D8: dense denoise() when nearly all 12k requested genes are expressed (VRAM drops 3.45 -> 1.12 GiB)"
+      },
+      {
+        "name": "scale.pt216.denoise_210kx12k_expr.wall_s",
+        "base": 40.4,
+        "head": 64.2,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "note": "D8: dense denoise() when nearly all 12k requested genes are expressed (VRAM drops 4.10 -> 1.25 GiB)"
+      },
+      {
+        "name": "scale.pt216.denoise_1k_112k.vram_mib",
+        "base": 50.0,
+        "head": 483.0,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "note": "D8: low-N VRAM rises under 1 GiB (4.61 -> 0.92 s, 5.0x speedup)"
+      },
+      {
+        "name": "scale.pt216.denoise_10k_36k.vram_mib",
+        "base": 336.0,
+        "head": 934.0,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "note": "D8: low-N VRAM rises under 1 GiB (5.26 -> 4.36 s, 1.2x speedup)"
+      },
+      {
+        "name": "transform.ss2_drift_pct",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Smart-seq2 transform drift / save-load max diff",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "transform.save_load_max_diff",
+        "base": 0.0,
+        "head": 0.0,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Smart-seq2 transform drift / save-load max diff",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "scale.pt28.100k_pbmc.wall_s",
+        "base": 99.04,
+        "head": 99.12,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "Scale PyTorch 2.8: 100k tiled PBMC wall, VRAM, RSS / parse10xorganoid wall & VRAM",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0,
+        "note": "BB db315298 2x alternating paired subprocesses (+0.08%)"
+      },
+      {
+        "name": "scale.pt28.100k_pbmc.vram_gib",
+        "base": 6.96,
+        "head": 6.96,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "Scale PyTorch 2.8: 100k tiled PBMC wall, VRAM, RSS / parse10xorganoid wall & VRAM",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "scale.pt28.100k_pbmc.rss_gib",
+        "base": 11.15,
+        "head": 11.21,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "Scale PyTorch 2.8: 100k tiled PBMC wall, VRAM, RSS / parse10xorganoid wall & VRAM",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 2,
+        "note": "BB db315298 paired VmHWM: 11421.57 -> 11475.72 MiB (+54.15 MiB / +0.47%; 11.15 -> 11.21 GiB)"
+      },
+      {
+        "name": "scale.pt28.parse.wall_s",
+        "base": 50.9,
+        "head": 46.5,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Scale PyTorch 2.8: 100k tiled PBMC wall, VRAM, RSS / parse10xorganoid wall & VRAM",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 3
+      },
+      {
+        "name": "scale.pt28.parse.vram_gib",
+        "base": 11.59,
+        "head": 11.59,
+        "higher_is_better": false,
+        "measured_on_sha": "af160b6fe93627696318c03fb8c77dd28bf3e799",
+        "readme_row": "Scale PyTorch 2.8: 100k tiled PBMC wall, VRAM, RSS / parse10xorganoid wall & VRAM",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 4
+      },
+      {
+        "name": "scale.pt216.100k_paired.wall_s",
+        "base": 66.3,
+        "head": 68.3,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "Scale PyTorch 2.16: 100k paired PBMC (10x) / 1.06M unsorted (4t) & presorted (2t paired)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 0
+      },
+      {
+        "name": "scale.pt216.100k_paired.vram_gib",
+        "base": 13.78,
+        "head": 13.78,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "Scale PyTorch 2.16: 100k paired PBMC (10x) / 1.06M unsorted (4t) & presorted (2t paired)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 1
+      },
+      {
+        "name": "scale.pt216.100k_paired.rss_gib",
+        "base": 9.75,
+        "head": 9.75,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "Scale PyTorch 2.16: 100k paired PBMC (10x) / 1.06M unsorted (4t) & presorted (2t paired)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 2,
+        "note": "9983.79 -> 9985.30 MiB (+1.51 MiB; 9.75 -> 9.75 GiB)"
+      },
+      {
+        "name": "scale.pt216.1p06M_unsorted.wall_s",
+        "base": 538.1,
+        "head": 554.8,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "Scale PyTorch 2.16: 100k paired PBMC (10x) / 1.06M unsorted (4t) & presorted (2t paired)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 3
+      },
+      {
+        "name": "scale.pt216.1p06M_unsorted.vram_gib",
+        "base": 16.7,
+        "head": 16.7,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "Scale PyTorch 2.16: 100k paired PBMC (10x) / 1.06M unsorted (4t) & presorted (2t paired)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 4
+      },
+      {
+        "name": "scale.pt216.1p06M_unsorted.vmhwm_gib",
+        "base": 56.37,
+        "head": 56.37,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "Scale PyTorch 2.16: 100k paired PBMC (10x) / 1.06M unsorted (4t) & presorted (2t paired)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 5
+      },
+      {
+        "name": "scale.pt216.1p06M_presorted.wall_s",
+        "base": 805.7,
+        "head": 763.3,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "Scale PyTorch 2.16: 100k paired PBMC (10x) / 1.06M unsorted (4t) & presorted (2t paired)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 6,
+        "note": "Paired 2-thread run: 805.7 -> 763.3 s (standalone 4-thread run: 822.84 s; host/thread-dependent); runs=[763.3, 822.84], range=59.54"
+      },
+      {
+        "name": "scale.pt216.1p06M_presorted.vmhwm_gib",
+        "base": 31.38,
+        "head": 31.39,
+        "higher_is_better": false,
+        "measured_on_sha": "db315298fa60106f993d61d742e556ee085af7fc",
+        "readme_row": "Scale PyTorch 2.16: 100k paired PBMC (10x) / 1.06M unsorted (4t) & presorted (2t paired)",
+        "readme_col": "v0.8.2 Result",
+        "readme_index": 7,
+        "note": "runs=[31.38, 31.39], range=0.01"
       }
     ]
   }

@@ -257,7 +257,13 @@ def test_denoise_backed_anndata_formats_views_and_multichunk_vstack(tmp_path):
     m.ambient_fraction_ = rho
     Y_mem = m.denoise(adata)
 
-    for name, mat in (("backed_csr.h5ad", X.copy()), ("backed_csc.h5ad", X.tocsc()), ("backed_dense.h5ad", X.toarray())):
+    for name, mat in (
+        ("backed_csr.h5ad", X.copy()),
+        ("backed_csc.h5ad", X.tocsc()),
+        ("backed_dense.h5ad", X.toarray()),
+        ("backed_dense_f64.h5ad", X.toarray().astype(np.float64)),
+        ("backed_dense_i64.h5ad", X.toarray().astype(np.int64)),
+    ):
         bk_path = tmp_path / name
         ad.AnnData(X=mat, var=var.copy()).write_h5ad(bk_path)
         abk = ad.read_h5ad(bk_path, backed="r")

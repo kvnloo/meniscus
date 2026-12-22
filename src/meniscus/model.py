@@ -150,7 +150,16 @@ def _backed_to_clean_csr(X: Any, chunk_rows: int = 32_768) -> sp.csr_matrix:
     n_rows, n_cols = int(X.shape[0]), int(X.shape[1])
     if n_rows == 0 or n_cols == 0:
         return sp.csr_matrix((n_rows, n_cols), dtype=np.float32)
-    chunks = [_to_clean_csr(X[s0 : min(n_rows, s0 + chunk_rows)]) for s0 in range(0, n_rows, chunk_rows)]
+    x_dt = getattr(X, "dtype", None)
+    use_h5_cast = (
+        getattr(type(X), "__module__", "").startswith("h5py")
+        and hasattr(X, "astype")
+        and isinstance(x_dt, np.dtype)
+        and x_dt.kind in ("i", "u", "f")
+        and x_dt != np.float32
+    )
+    src = X.astype(np.float32) if use_h5_cast else X
+    chunks = [_to_clean_csr(src[s0 : min(n_rows, s0 + chunk_rows)]) for s0 in range(0, n_rows, chunk_rows)]
     return chunks[0] if len(chunks) == 1 else sp.vstack(chunks, format="csr")
 
 

@@ -241,3 +241,165 @@ def test_chunked_fingerprint_exact_multichunk_backed_and_exact_weighting_exponen
     s_ex = np.maximum(np.asarray(P1_ex.T @ L_v).ravel(), 1e-12)
     K_exact = (sp.diags(L_v) @ P1_ex @ sp.diags(1.0 / s_ex) @ P1_ex.T).toarray()
     assert float(np.max(np.abs(K_got - K_exact))) < 1e-12
+
+
+def test_denoise_backed_anndata_formats_views_and_multichunk_vstack(tmp_path):
+    """Backed CSR/CSC/dense AnnData, backed views, raw abk.X, subset KeyError, and >32,768-row sp.vstack."""
+    import pandas as pd
+
+    X = _make_structured_counts(n_cells=160, n_genes=60, seed=41)
+    var = pd.DataFrame(index=[f"g{j}" for j in range(X.shape[1])])
+    adata = ad.AnnData(X=X.copy(), var=var.copy())
+    m = Meniscus(device="cpu", seed=0)
+    m.fit_transform(adata, materialize_clean=False, copy=False)
+    rho = np.linspace(0.05, 0.85, X.shape[0], dtype=np.float32)
+    adata.obs["meniscus_ambient_fraction"] = rho
+    m.ambient_fraction_ = rho
+    Y_mem = m.denoise(adata)
+
+    for name, mat in (
+        ("backed_csr.h5ad", X.copy()),
+        ("backed_csc.h5ad", X.tocsc()),
+        ("backed_dense.h5ad", X.toarray()),
+        ("backed_dense_f64.h5ad", X.toarray().astype(np.float64)),
+        ("backed_dense_i64.h5ad", X.toarray().astype(np.int64)),
+    ):
+        bk_path = tmp_path / name
+        ad.AnnData(X=mat, var=var.copy()).write_h5ad(bk_path)
+        abk = ad.read_h5ad(bk_path, backed="r")
+        try:
+            m_bk = Meniscus(device="cpu", seed=0)
+            res_bk = m_bk.fit_transform(abk, materialize_clean=False)
+            m_bk.ambient_fraction_ = rho
+            Y_bk = m_bk.denoise(abk)
+            Y_bk_view = m_bk.denoise(abk[:])
+            Y_bk_cells = np.vstack([blk for _, _, blk in m_bk.denoise_iter(abk, axis="cells", chunk_rows=64)])
+            Y_bk_raw = m_bk.denoise(abk.X)
+            Y_bk_z = m_bk.denoise(abk, Z=res_bk["Z"])
+            assert float(np.max(np.abs(Y_bk - Y_mem))) < 1e-4
+            assert float(np.max(np.abs(Y_bk - Y_bk_view))) < 1e-5
+            assert float(np.max(np.abs(Y_bk - Y_bk_cells))) < 1e-5
+            assert float(np.max(np.abs(Y_bk - Y_bk_raw))) < 1e-5
+            assert Y_bk_z.shape == X.shape and float(np.max(np.abs(Y_bk_z - Y_bk))) > 1e-4
+        finally:
+            abk.file.close()
+
+    sub_path = tmp_path / "backed_sub.h5ad"
+    ad.AnnData(X=X[:80].copy(), var=var.copy()).write_h5ad(sub_path)
+    abk_sub = ad.read_h5ad(sub_path, backed="r")
+    try:
+        with pytest.raises(KeyError, match="X_meniscus"):
+            m.denoise(abk_sub)
+        assert m.denoise(abk_sub, Z=adata.obsm["X_meniscus"][:80]).shape == (80, X.shape[1])
+    finally:
+        abk_sub.file.close()
+
+    # Exercise >32,768-row multi-chunk sp.vstack path in _backed_to_clean_csr and denoise() for CSR and dense
+    rng = np.random.default_rng(109)
+    n_big, g_big = 33_500, 16
+    r_i = rng.integers(0, n_big, size=67_000, dtype=np.int32)
+    c_i = rng.integers(0, g_big, size=67_000, dtype=np.int32)
+    X_big = sp.coo_matrix((rng.integers(1, 5, size=67_000).astype(np.float32), (r_i, c_i)), shape=(n_big, g_big)).tocsr()
+    X_big.sum_duplicates()
+    for bname, bmat in (("backed_33k_csr.h5ad", X_big), ("backed_33k_dense.h5ad", X_big.toarray())):
+        big_path = tmp_path / bname
+        ad.AnnData(X=bmat).write_h5ad(big_path)
+        abk_big = ad.read_h5ad(big_path, backed="r")
+        try:
+            m_big = Meniscus(device="cpu", seed=0)
+            m_big.fit_transform(abk_big, materialize_clean=False)
+            Y_big = m_big.denoise(abk_big, genes=[0, 1])
+            assert Y_big.shape == (n_big, 2) and bool(np.all(np.isfinite(Y_big)))
+        finally:
+            abk_big.file.close()
+
+
+def test_denoise_genes_boolean_empty_and_torch_tensor():
+    """denoise()/denoise_iter() accept bool masks, nullable boolean, torch.Tensor (long/bool), and empty genes."""
+    import pandas as pd
+
+    X = _make_structured_counts(n_cells=120, n_genes=40, seed=42)
+    var = pd.DataFrame(index=[f"g{j}" for j in range(X.shape[1])])
+    adata = ad.AnnData(X=X.copy(), var=var.copy())
+    m = Meniscus(device="cpu", seed=0)
+    m.fit_transform(adata, materialize_clean=False, copy=False)
+
+    mask = np.zeros(X.shape[1], dtype=bool)
+    mask[[2, 7, 19]] = True
+    Y_idx = m.denoise(adata, genes=[2, 7, 19])
+    for gspec in (
+        mask,
+        pd.Series(mask, index=var.index),
+        pd.array(mask, dtype="boolean"),
+        torch.tensor([2, 7, 19], dtype=torch.long),
+        torch.tensor(mask, dtype=torch.bool),
+    ):
+        assert float(np.max(np.abs(m.denoise(adata, genes=gspec) - Y_idx))) < 1e-6
+
+    na_mask = pd.array(mask, dtype="boolean")
+    na_mask[0] = pd.NA
+    with pytest.raises(ValueError, match="missing"):
+        m.denoise(adata, genes=na_mask)
+    with pytest.raises(ValueError, match="Boolean genes mask length"):
+        m.denoise(adata, genes=np.array([True, False]))
+    with pytest.raises(ValueError, match="1-D"):
+        m.denoise(adata, genes=np.array([[0, 1]]))
+    with pytest.raises(ValueError, match="1-D"):
+        m.denoise_iter(adata, genes=5)
+
+    m_raw = Meniscus(device="cpu", seed=0)
+    m_raw.fit_transform(X, materialize_clean=False)
+    assert m_raw.denoise(X, genes=[]).shape == (X.shape[0], 0)
+    assert m_raw.denoise(X, genes=mask).shape == (X.shape[0], 3)
+
+
+def test_denoise_ambient_obs_numeric_strings_categoricals_and_non_real_fallback():
+    """obs['meniscus_ambient_fraction'] uses real numeric strings/categoricals and falls back safely on non-real dtypes."""
+    import warnings
+    import pandas as pd
+
+    X = _make_structured_counts(n_cells=120, n_genes=40, seed=43)
+    adata = ad.AnnData(X=X.copy())
+    m = Meniscus(device="cpu", seed=0)
+    m.fit_transform(adata, materialize_clean=False, copy=False)
+    rho_fit = np.linspace(0.05, 0.25, X.shape[0], dtype=np.float64)
+    rho_alt = np.where(np.arange(X.shape[0]) % 2 == 0, 0.1, 0.85)
+    m.ambient_fraction_ = rho_fit
+    adata.obs = adata.obs.drop(columns=["meniscus_ambient_fraction"], errors="ignore")
+    Y_fit = m.denoise(adata)
+    adata_alt = adata.copy()
+    adata_alt.obs["meniscus_ambient_fraction"] = rho_alt
+    Y_alt = m.denoise(adata_alt)
+    assert float(np.max(np.abs(Y_alt - Y_fit))) > 1e-4
+
+    # Real-convertible numeric strings and numeric Categoricals are accepted and match float64 exactly
+    for good_col in (
+        np.array([f"{v:.2f}" for v in rho_alt], dtype=object),
+        pd.array([f"{v:.2f}" for v in rho_alt], dtype="string"),
+        pd.Categorical(rho_alt),
+        pd.Categorical([f"{v:.2f}" for v in rho_alt]),
+    ):
+        ad_ok = adata.copy()
+        ad_ok.obs["meniscus_ambient_fraction"] = good_col
+        assert float(np.max(np.abs(m.denoise(ad_ok) - Y_alt))) < 1e-5
+
+    # Non-real / malformed columns fall back cleanly to fitted ambient_fraction_ with zero ComplexWarning
+    complex_warn = getattr(getattr(np, "exceptions", np), "ComplexWarning", Warning)
+    for bad_col in (
+        pd.array(["bad"] * X.shape[0], dtype="string"),
+        pd.Categorical(["low", "high"] * (X.shape[0] // 2)),
+        pd.Categorical([True, False] * (X.shape[0] // 2)),
+        np.array([True, False] * (X.shape[0] // 2), dtype=bool),
+        pd.array([True, False] * (X.shape[0] // 2), dtype="boolean"),
+        pd.to_datetime(["2026-01-01"] * X.shape[0]),
+        pd.to_timedelta(["1D"] * X.shape[0]),
+        np.full(X.shape[0], 0.5 + 1j, dtype=np.complex128),
+        np.array([0.1] * (X.shape[0] - 1) + [0.5 + 1j], dtype=object),
+    ):
+        ad_bad = adata.copy()
+        ad_bad.obs["meniscus_ambient_fraction"] = bad_col
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            Y_fb = m.denoise(ad_bad)
+        assert not any(issubclass(w.category, complex_warn) for w in caught)
+        assert float(np.max(np.abs(Y_fb - Y_fit))) < 1e-5

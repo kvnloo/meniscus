@@ -1,6 +1,7 @@
 """Public Meniscus v0.8.2 estimator supporting AnnData (in-memory & backed), scipy.sparse, sample_key vs batch_key, and save/load."""
 from __future__ import annotations
 
+import datetime
 import hashlib
 import json
 import math
@@ -136,6 +137,94 @@ def _to_clean_csr(X: Any, check_non_int: bool = False) -> sp.csr_matrix:
         _warn_if_non_integer(X_csr.data)
     X_csr.eliminate_zeros()
     return X_csr
+
+
+_NON_REAL_OBS_TYPES = (
+    bool, np.bool_, complex, np.complexfloating,
+    datetime.date, datetime.timedelta, np.datetime64, np.timedelta64,
+)
+
+
+def _backed_to_clean_csr(X: Any, chunk_rows: int = 32_768) -> sp.csr_matrix:
+    """Materialize a backed HDF5/Zarr matrix into a clean float32 CSR matrix in row chunks."""
+    n_rows, n_cols = int(X.shape[0]), int(X.shape[1])
+    if n_rows == 0 or n_cols == 0:
+        return sp.csr_matrix((n_rows, n_cols), dtype=np.float32)
+    x_dt = getattr(X, "dtype", None)
+    use_h5_cast = (
+        getattr(type(X), "__module__", "").startswith("h5py")
+        and hasattr(X, "astype")
+        and isinstance(x_dt, np.dtype)
+        and x_dt.kind in ("i", "u", "f")
+        and x_dt != np.float32
+    )
+    src = X.astype(np.float32) if use_h5_cast else X
+    chunks = [_to_clean_csr(src[s0 : min(n_rows, s0 + chunk_rows)]) for s0 in range(0, n_rows, chunk_rows)]
+    return chunks[0] if len(chunks) == 1 else sp.vstack(chunks, format="csr")
+
+
+def _extract_real_1d_obs(col: Any, n_obs: int) -> np.ndarray | None:
+    """Extract a finite 1-D float64 vector from an obs column.
+
+    Accepts numeric dtypes, real-convertible numeric strings, and numeric Categoricals;
+    rejects bool, complex, temporal, and non-numeric values (returning None).
+    """
+    raw = col if hasattr(col, "dtype") else np.asarray(col)
+    if raw.ndim != 1 or len(raw) != n_obs:
+        return None
+    dt = raw.dtype
+    if isinstance(dt, np.dtype):
+        k = dt.kind
+        if k in ("i", "u", "f"):
+            vals = np.asarray(raw, dtype=np.float64)
+        elif k in ("b", "c", "M", "m"):
+            return None
+        elif k in ("U", "S"):
+            try:
+                vals = np.asarray(raw, dtype=np.float64)
+            except (TypeError, ValueError, OverflowError):
+                return None
+        elif k == "O":
+            raw_np = raw.to_numpy(copy=False) if hasattr(raw, "to_numpy") else raw
+            if any(issubclass(t, _NON_REAL_OBS_TYPES) for t in set(map(type, raw_np))):
+                return None
+            try:
+                vals = np.asarray(raw_np, dtype=np.float64)
+            except (TypeError, ValueError, OverflowError):
+                return None
+        else:
+            return None
+        return vals if bool(np.all(np.isfinite(vals))) else None
+
+    import pandas as pd
+
+    if isinstance(dt, pd.CategoricalDtype):
+        cats = _extract_real_1d_obs(dt.categories, len(dt.categories))
+        if cats is None:
+            return None
+        codes = raw.cat.codes.to_numpy(copy=False) if hasattr(raw, "cat") else raw.codes
+        return None if bool(np.any(codes < 0)) else cats[codes]
+    kind = getattr(dt, "kind", None)
+    if (
+        kind in ("b", "c", "M", "m")
+        or pd.api.types.is_bool_dtype(dt)
+        or pd.api.types.is_complex_dtype(dt)
+        or pd.api.types.is_datetime64_any_dtype(dt)
+        or pd.api.types.is_timedelta64_dtype(dt)
+    ):
+        return None
+    if kind in ("i", "u", "f") or pd.api.types.is_float_dtype(dt) or pd.api.types.is_integer_dtype(dt):
+        vals = raw.to_numpy(dtype=np.float64, na_value=np.nan)
+    elif isinstance(dt, pd.StringDtype):
+        if hasattr(raw, "isna") and bool(raw.isna().any()):
+            return None
+        try:
+            vals = np.asarray(raw, dtype=np.float64)
+        except (TypeError, ValueError, OverflowError):
+            return None
+    else:
+        return None
+    return vals if bool(np.all(np.isfinite(vals))) else None
 
 
 def _normalize_batch_idx(batch_idx: Any, n_obs: int, return_map: bool = False):
@@ -915,16 +1004,34 @@ class Meniscus:
             raise RuntimeError("Meniscus instance is not fitted yet. Call fit_transform first.")
 
         use_sample = (sample_key is not None) or (sample_idx is not None)
+        csr_fp: list | None = None
         if _is_anndata(data):
             X_in = data.layers[layer] if layer is not None else data.X
-            X_csr = _to_clean_csr(X_in)
-            Z_use = data.obsm["X_meniscus"] if Z is None else Z
+            is_backed_in = bool(getattr(data, "isbacked", False)) or _is_backed_matrix(X_in)
+            X_csr = _backed_to_clean_csr(X_in) if _is_backed_matrix(X_in) else _to_clean_csr(X_in)
+            if Z is not None:
+                Z_use = Z
+            elif "X_meniscus" in data.obsm:
+                Z_use = data.obsm["X_meniscus"]
+            elif is_backed_in and (
+                getattr(self, "_fit_csr_fp_", None) is not None
+                or getattr(self, "_fit_clean_fp_", None) is not None
+            ):
+                csr_fp = _csr_row_fingerprint(X_csr)
+                fit_fp = getattr(self, "_fit_csr_fp_", None)
+                fit_clean_fp = getattr(self, "_fit_clean_fp_", None)
+                if (fit_fp is not None and csr_fp == fit_fp) or (fit_clean_fp is not None and csr_fp == fit_clean_fp):
+                    Z_use = self.Z_ref_.detach().cpu().numpy()
+                else:
+                    raise KeyError("X_meniscus")
+            else:
+                raise KeyError("X_meniscus")
             if use_sample:
                 raw_b = data.obs[sample_key].astype(str).to_numpy() if (sample_idx is None and sample_key is not None) else sample_idx
             else:
                 raw_b = data.obs[batch_key].astype(str).to_numpy() if (batch_idx is None and batch_key is not None) else batch_idx
         else:
-            X_csr = _to_clean_csr(data)
+            X_csr = _backed_to_clean_csr(data) if _is_backed_matrix(data) else _to_clean_csr(data)
             Z_use = self.Z_ref_.detach().cpu().numpy() if Z is None else Z
             raw_b = sample_idx if use_sample else batch_idx
 
@@ -966,8 +1073,25 @@ class Meniscus:
 
         gene_indices = None
         if genes is not None:
-            g_arr = np.asarray(genes)
-            if np.issubdtype(g_arr.dtype, np.integer):
+            if isinstance(genes, torch.Tensor):
+                g_arr = genes.detach().cpu().numpy()
+            else:
+                g_dt = getattr(genes, "dtype", None)
+                if g_dt is not None and getattr(g_dt, "kind", None) == "b" and not isinstance(g_dt, np.dtype):
+                    if bool(genes.isna().any()):
+                        raise ValueError("Boolean genes mask must not contain missing values.")
+                    g_arr = genes.to_numpy(dtype=bool)
+                else:
+                    g_arr = np.asarray(genes)
+            if g_arr.ndim != 1:
+                raise ValueError(f"genes must be 1-D, got {g_arr.ndim}-D.")
+            if g_arr.dtype == np.bool_:
+                if g_arr.shape[0] != self.n_vars_full_:
+                    raise ValueError(f"Boolean genes mask length ({g_arr.shape[0]}) != n_vars ({self.n_vars_full_}).")
+                gene_indices = np.flatnonzero(g_arr).astype(np.int64)
+            elif g_arr.size == 0:
+                gene_indices = np.empty(0, dtype=np.int64)
+            elif np.issubdtype(g_arr.dtype, np.integer):
                 gene_indices = g_arr.astype(np.int64)
             else:
                 if self.var_names_ is None:
@@ -978,28 +1102,35 @@ class Meniscus:
                     raise KeyError(f"Genes not found in fitted var_names: {missing[:5]}")
                 gene_indices = np.array([v_map[str(g)] for g in g_arr], dtype=np.int64)
 
-        return X_csr, np.asarray(Z_use, dtype=np.float32), b_np, phi_use, gene_indices
+        return X_csr, np.asarray(Z_use, dtype=np.float32), b_np, phi_use, gene_indices, csr_fp
 
-    def _resolve_denoise_ambient_fraction(self, data: Any, X_csr: sp.csr_matrix, Z: np.ndarray | None) -> np.ndarray | None:
+    def _resolve_denoise_ambient_fraction(
+        self,
+        data: Any,
+        X_csr: sp.csr_matrix,
+        Z: np.ndarray | None,
+        csr_fp: list | None = None,
+    ) -> np.ndarray | None:
         """Resolve per-cell ambient fractions safely without positional mismatch on reordered/subset inputs.
 
         When an explicit ``Z`` is supplied, always returns ``None`` so neighbor weights use effective
         depth ``L_j`` alone. Otherwise, uses ``adata.obs['meniscus_ambient_fraction']`` whenever present
-        on an AnnData (invariant to any row shuffle, subset, or save/load); for raw CSR inputs (or
-        AnnData without that column), uses fitted ``ambient_fraction_`` only when the chunk-invariant
-        row-order fingerprint matches exactly, falling back to ``None`` (effective depth ``L_j`` alone).
+        and finite real-convertible (numeric, numeric string, or numeric Categorical; rejecting bool,
+        complex, temporal, or non-numeric columns); otherwise uses fitted ``ambient_fraction_`` only
+        when the chunk-invariant row-order fingerprint matches either the fitted raw or cleaned matrix
+        exactly, falling back to ``None`` (effective depth ``L_j`` alone).
         """
         if Z is not None:
             return None
         if _is_anndata(data) and "meniscus_ambient_fraction" in data.obs:
-            arr = np.asarray(data.obs["meniscus_ambient_fraction"], dtype=np.float64).ravel()
-            if arr.shape[0] == X_csr.shape[0] and bool(np.all(np.isfinite(arr))):
+            arr = _extract_real_1d_obs(data.obs["meniscus_ambient_fraction"], X_csr.shape[0])
+            if arr is not None:
                 return arr
         amb_fit = getattr(self, "ambient_fraction_", None)
         fit_fp = getattr(self, "_fit_csr_fp_", None)
         fit_clean_fp = getattr(self, "_fit_clean_fp_", None)
         if amb_fit is not None and (fit_fp is not None or fit_clean_fp is not None) and len(amb_fit) == X_csr.shape[0]:
-            cur_fp = _csr_row_fingerprint(X_csr)
+            cur_fp = csr_fp if csr_fp is not None else _csr_row_fingerprint(X_csr)
             if (fit_fp is not None and cur_fp == fit_fp) or (fit_clean_fp is not None and cur_fp == fit_clean_fp):
                 return np.asarray(amb_fit, dtype=np.float64)
             if _is_anndata(data):
@@ -1039,7 +1170,7 @@ class Meniscus:
         (zero-diagonal leave-self-out reversible co-neighbor operator) and ``(P_1, L)``
         for ``N > 100,000`` to bound sparse memory.
         """
-        X_csr, Z_use, b_np, phi_use, gene_indices = self._resolve_denoise_inputs(
+        X_csr, Z_use, b_np, phi_use, gene_indices, csr_fp = self._resolve_denoise_inputs(
             data, layer, batch_key, batch_idx, Z, genes, sample_key=sample_key, sample_idx=sample_idx
         )
         if Z_use.shape[1] == 0:
@@ -1056,7 +1187,7 @@ class Meniscus:
                 N_d = X_csr.shape[0]
                 return sp.csr_matrix((N_d, N_d), dtype=np.float32), L_row.astype(np.float32)
             return mu_out
-        amb_use = self._resolve_denoise_ambient_fraction(data, X_csr, Z)
+        amb_use = self._resolve_denoise_ambient_fraction(data, X_csr, Z, csr_fp=csr_fp)
         return denoise_adaptive_manifold_eb(
             X_csr,
             Z_use,
@@ -1089,7 +1220,7 @@ class Meniscus:
         fractions are available via ``adata.obs['meniscus_ambient_fraction']`` or row-order
         fingerprint match; passing an explicit ``Z`` skips ambient weighting (using ``L_j`` alone).
         """
-        X_csr, Z_use, b_np, phi_use, gene_indices = self._resolve_denoise_inputs(
+        X_csr, Z_use, b_np, phi_use, gene_indices, csr_fp = self._resolve_denoise_inputs(
             data, layer, batch_key, batch_idx, Z, genes, sample_key=sample_key, sample_idx=sample_idx
         )
         if Z_use.shape[1] == 0:
@@ -1110,7 +1241,7 @@ class Meniscus:
                     r1 = min(N_d, r0 + max(1, int(chunk_rows)))
                     yield r0, r1, (L_row[r0:r1, None] * p_sub[None, :]).astype(np.float32)
             return _gen_c()
-        amb_use = self._resolve_denoise_ambient_fraction(data, X_csr, Z)
+        amb_use = self._resolve_denoise_ambient_fraction(data, X_csr, Z, csr_fp=csr_fp)
         return denoise_adaptive_manifold_eb_iter(
             X_csr,
             Z_use,

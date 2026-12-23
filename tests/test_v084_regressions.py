@@ -306,3 +306,106 @@ def test_v084_rc3_empty_query_float_nan_batch_mixed_ood_and_mutants(device, tmp_
     z_solo = proj(q_conv, st_osc, torch.tensor([0], dtype=torch.long, device=dev))
     z_pair = proj(q_pair, st_osc, torch.tensor([0, 0], dtype=torch.long, device=dev))
     torch.testing.assert_close(z_pair[:1], z_solo, atol=1e-7, rtol=0.0)
+
+
+@pytest.mark.parametrize("device", ["cpu"] + (["cuda"] if torch.cuda.is_available() else []))
+def test_v084_multiplexed_transform_preserves_known_batch_routing_and_fit_keys(device, tmp_path):
+    X, batches, _, X_nov = _make_multibatch_counts(seed=43, n_per=120)
+    samples = np.array(["S0a"] * 120 + ["S0b"] * 120 + ["S1a"] * 120 + ["S1b"] * 120)
+    a_ref = ad.AnnData(
+        X=X.copy(),
+        obs=pd.DataFrame({"batch": batches, "sample": samples}, index=[f"c{i}" for i in range(X.shape[0])]),
+    )
+
+    m = Meniscus(device=device, seed=0)
+    m.fit_transform(a_ref, batch_key="batch", sample_key="sample", copy=False, materialize_clean=False)
+    assert m.batch_key_ == "batch" and m.sample_key_ == "sample"
+
+    # 1. Multiplexed transform(..., sample_key=...) and transform(..., sample_idx=...) MUST keep known-batch alignment.
+    a_nov = ad.AnnData(
+        X=X_nov.copy(),
+        obs=pd.DataFrame(
+            {"batch": ["B1"] * X_nov.shape[0], "alt_batch": ["B0"] * X_nov.shape[0], "sample": ["S1a"] * X_nov.shape[0]},
+            index=[f"n{i}" for i in range(X_nov.shape[0])],
+        ),
+    )
+    a_nov_nob = ad.AnnData(X=X_nov.copy(), obs=pd.DataFrame({"sample": ["S1a"] * X_nov.shape[0]}, index=a_nov.obs_names))
+    q_both = m.transform(a_nov, batch_key="batch", sample_key="sample", copy=True)
+    q_auto = m.transform(a_nov, copy=True)
+    q_skey = m.transform(a_nov, sample_key="sample", copy=True)
+    q_sidx = m.transform(a_nov, sample_idx=a_nov.obs["sample"].to_numpy(), copy=True)
+    q_nob = m.transform(a_nov_nob, sample_key="sample", copy=True)
+    for q_cur in (q_auto, q_skey, q_sidx):
+        np.testing.assert_allclose(q_cur.obsm["X_meniscus"], q_both.obsm["X_meniscus"], atol=1e-6)
+        np.testing.assert_allclose(q_cur.obs["meniscus_ood_distance"].to_numpy(), q_both.obs["meniscus_ood_distance"].to_numpy(), atol=1e-6)
+    assert float(np.max(np.abs(q_skey.obsm["X_meniscus"] - q_nob.obsm["X_meniscus"]))) > 0.1
+
+    # Explicit batch_key / batch_idx still override saved batch_key_ alongside sample_key.
+    q_alt_k = m.transform(a_nov, batch_key="alt_batch", sample_key="sample", copy=True)
+    q_alt_i = m.transform(a_nov, batch_idx=np.array(["B0"] * X_nov.shape[0]), sample_key="sample", copy=True)
+    np.testing.assert_allclose(q_alt_k.obsm["X_meniscus"], q_alt_i.obsm["X_meniscus"], atol=1e-6)
+    assert float(np.max(np.abs(q_alt_k.obsm["X_meniscus"] - q_skey.obsm["X_meniscus"]))) > 0.1
+
+    # Swapped batch + backed AnnData + save/load round-trip preserve known-batch routing.
+    a_sw = ad.AnnData(
+        X=X[:40].copy(),
+        obs=pd.DataFrame({"batch": ["B1"] * 40, "sample": ["S1a"] * 40}, index=[f"sw{i}" for i in range(40)]),
+    )
+    q_sw_both = m.transform(a_sw, batch_key="batch", sample_key="sample", copy=True)
+    q_sw_skey = m.transform(a_sw, sample_key="sample", copy=True)
+    np.testing.assert_allclose(q_sw_skey.obsm["X_meniscus"], q_sw_both.obsm["X_meniscus"], atol=1e-6)
+    np.testing.assert_allclose(q_sw_skey.obs["meniscus_ood_distance"].to_numpy(), q_sw_both.obs["meniscus_ood_distance"].to_numpy(), atol=1e-6)
+
+    h5_nov = tmp_path / f"nov_mux_{device}.h5ad"
+    a_nov.write_h5ad(h5_nov)
+    a_bk = ad.read_h5ad(h5_nov, backed="r")
+    try:
+        q_bk = m.transform(a_bk, sample_key="sample")
+        np.testing.assert_allclose(q_bk["Z"], q_both.obsm["X_meniscus"], atol=1e-6)
+        np.testing.assert_allclose(q_bk["ood_distance"], q_both.obs["meniscus_ood_distance"].to_numpy(), atol=1e-6)
+    finally:
+        a_bk.file.close()
+
+    ckpt = tmp_path / f"mux_{device}.npz"
+    m.save(ckpt)
+    m_ld = Meniscus.load(ckpt, device=device)
+    assert m_ld.batch_key_ == "batch" and m_ld.sample_key_ == "sample"
+    np.testing.assert_allclose(m_ld.transform(a_nov, sample_key="sample", copy=True).obsm["X_meniscus"], q_both.obsm["X_meniscus"], atol=1e-5)
+
+    # 2. Mixed fit_transform(adata, batch_key="batch", sample_idx=samples) MUST record sample_key_=None (not "batch"),
+    #    avoid unseen-sample pooling of obs["batch"] under asinh_pearson, and retain batch_key_ alignment with sample_idx.
+    m_mix = Meniscus(device=device, seed=0)
+    m_mix.fit_transform(a_ref, batch_key="batch", sample_idx=samples, copy=False, materialize_clean=False)
+    assert m_mix.batch_key_ == "batch" and m_mix.sample_key_ is None
+    q_mix_auto = m_mix.transform(a_nov, sample_idx=a_nov.obs["sample"].to_numpy(), copy=True)
+    q_mix_expl = m_mix.transform(a_nov, batch_key="batch", sample_idx=a_nov.obs["sample"].to_numpy(), copy=True)
+    np.testing.assert_allclose(q_mix_auto.obsm["X_meniscus"], q_mix_expl.obsm["X_meniscus"], atol=1e-6)
+    np.testing.assert_allclose(q_mix_auto.obs["meniscus_ood_distance"].to_numpy(), q_mix_expl.obs["meniscus_ood_distance"].to_numpy(), atol=1e-6)
+
+    ckpt_mix = tmp_path / f"mix_{device}.npz"
+    m_mix.save(ckpt_mix)
+    m_mix_ld = Meniscus.load(ckpt_mix, device=device)
+    assert m_mix_ld.batch_key_ == "batch" and m_mix_ld.sample_key_ is None
+
+    m_mix_ld.spec_state_["emb_mode"] = "asinh_pearson"
+    X_het = sp.vstack([X[:10], (X[10:20] * 10.0).tocsr()], format="csr")
+    a_het = ad.AnnData(X=X_het, obs=pd.DataFrame({"batch": ["B0"] * 20}, index=[f"h{i}" for i in range(20)]))
+    z_het_all = m_mix_ld.transform(a_het, copy=True).obsm["X_meniscus"]
+    z_het_one = m_mix_ld.transform(a_het[:1], copy=True).obsm["X_meniscus"]
+    np.testing.assert_allclose(z_het_all[:1], z_het_one, atol=1e-5)
+
+    # 3. Ignored batch_key (when batch_idx is given or input is non-AnnData) MUST NOT be stored,
+    #    and single-level sample_key override MUST still override obs["batch"].
+    m_arr = Meniscus(device=device, seed=0)
+    m_arr.fit_transform(a_ref, batch_key="batch", batch_idx=batches, copy=False, materialize_clean=False)
+    assert m_arr.batch_key_ is None and m_arr.sample_key_ is None
+    m_mat = Meniscus(device=device, seed=0)
+    m_mat.fit_transform(X, batch_key="batch", batch_idx=batches, materialize_clean=False)
+    assert m_mat.batch_key_ is None and m_mat.sample_key_ is None
+
+    m_single = Meniscus(device=device, seed=0)
+    m_single.fit_transform(a_ref, batch_key="batch", copy=False, materialize_clean=False)
+    q_s_ovr = m_single.transform(a_nov, sample_key="alt_batch", copy=True).obsm["X_meniscus"]
+    q_s_b0 = m_single.transform(a_nov, batch_key="alt_batch", copy=True).obsm["X_meniscus"]
+    np.testing.assert_allclose(q_s_ovr, q_s_b0, atol=1e-6)
+    assert float(np.max(np.abs(q_s_ovr - m_single.transform(a_nov, copy=True).obsm["X_meniscus"]))) > 0.1

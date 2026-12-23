@@ -752,8 +752,9 @@ class Meniscus:
         self.batch_label_map_ = batch_lmap
         self.sample_idx_fit_ = sample_idx_np
         self.sample_label_map_ = sample_lmap
-        self.batch_key_ = batch_key
-        self.sample_key_ = sample_key if sample_key is not None else batch_key
+        eff_batch_key = batch_key if (is_ad and batch_idx is None) else None
+        self.batch_key_ = eff_batch_key
+        self.sample_key_ = (sample_key if (is_ad and sample_key is not None) else eff_batch_key) if sample_idx is None else None
         self._ivf_raw_ref_ = None
         self._ivf_z_ref_ = None
         self.fitted_ = True
@@ -927,6 +928,10 @@ class Meniscus:
         # Resolve & strictly validate batch labels for multi-batch alignment BEFORE K_star == 0 / N_q == 0 returns!
         b_raw_align = None
         if not unseen_batch:
+            same_bs_axis = (
+                getattr(self, "batch_label_map_", None) == getattr(self, "sample_label_map_", None)
+                and getattr(self, "sample_key_", None) == getattr(self, "batch_key_", None)
+            )
             if batch_idx is not None:
                 b_raw_align = np.asarray(batch_idx)
                 if b_raw_align.ndim != 1 or b_raw_align.shape[0] != N_q:
@@ -935,11 +940,11 @@ class Meniscus:
                 if batch_key not in adata_q.obs.columns:
                     raise KeyError(f"batch_key '{batch_key}' not found in adata.obs")
                 b_raw_align = np.asarray(adata_q.obs[batch_key])
-            elif is_ad and sample_key is None and sample_idx is None:
+            elif is_ad and ((sample_key is None and sample_idx is None) or not same_bs_axis):
                 eff_bkey = getattr(self, "batch_key_", None)
                 if eff_bkey is not None and eff_bkey in adata_q.obs.columns:
                     b_raw_align = np.asarray(adata_q.obs[eff_bkey])
-            elif q_labels is not None and getattr(self, "batch_label_map_", None) == getattr(self, "sample_label_map_", None) and getattr(self, "sample_key_", None) == getattr(self, "batch_key_", None):
+            elif q_labels is not None and same_bs_axis:
                 b_raw_align = q_labels
 
         if self.K_star_ == 0 or N_q == 0:

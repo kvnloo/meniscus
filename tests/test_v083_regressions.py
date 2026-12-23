@@ -33,7 +33,7 @@ def _make_synthetic_counts(n_cells: int = 360, n_genes: int = 160, seed: int = 0
 
 
 def test_version_v083():
-    assert __version__ == "0.8.3"
+    assert tuple(int(x) for x in __version__.split(".")[:3]) >= (0, 8, 3)
 
 
 @pytest.mark.parametrize("dev_str", ["cpu"] + (["cuda"] if torch.cuda.is_available() else []))

@@ -17,17 +17,20 @@ def fast_kmeans_anchors(Z: torch.Tensor, M_target: int, seed: int = 0, n_tries: 
     M = max(1, min(M_target, max(1, N // 25)))
     if M == 1:
         return torch.zeros(N, dtype=torch.long, device=device)
-    Zc = (Z.double() - Z.double().mean(dim=0, keepdim=True))
+    _zsum = torch.zeros((1, Z.shape[1]), dtype=torch.float64, device=device)
+    for _s0 in range(0, N, 8192):
+        _zsum += Z[_s0 : min(_s0 + 8192, N)].double().sum(dim=0, keepdim=True)
+    Zc = Z.double() - (_zsum / float(N))
     norms = Zc.norm(dim=1).clamp(min=1e-12)
     q98 = float(safe_quantile(norms.float(), 0.98))
     Zr = Zc * (q98 / norms).clamp(max=1.0)[:, None]
     z_norm2 = (Zr * Zr).sum(dim=1)
 
     c_idx = torch.empty(M, dtype=torch.long, device=device)
-    c_idx[0] = torch.argmin(z_norm2)
+    c_idx[0] = torch.nonzero(z_norm2 == z_norm2.min(), as_tuple=False)[0, 0]
     min_d2 = ((Zr - Zr[c_idx[0]]) ** 2).sum(dim=1).clamp(min=0.0)
     for m in range(1, M):
-        c_idx[m] = torch.argmax(min_d2)
+        c_idx[m] = torch.nonzero(min_d2 == min_d2.max(), as_tuple=False)[0, 0]
         d2_new = ((Zr - Zr[c_idx[m]]) ** 2).sum(dim=1).clamp(min=0.0)
         min_d2 = torch.minimum(min_d2, d2_new)
 
@@ -44,8 +47,13 @@ def fast_kmeans_anchors(Z: torch.Tensor, M_target: int, seed: int = 0, n_tries: 
             break
         prev_assign = assign.clone()
         new_C = torch.zeros_like(C)
-        cnts = torch.bincount(assign, minlength=M).double()
-        new_C.index_add_(0, assign, Zr)
+        cnts = torch.zeros(M, dtype=torch.float64, device=device)
+        _m_ids = torch.arange(M, device=device)
+        for _s0 in range(0, N, 8192):
+            _e0 = min(_s0 + 8192, N)
+            _I = (assign[_s0:_e0, None] == _m_ids[None, :]).double()
+            new_C += _I.T @ Zr[_s0:_e0]
+            cnts += _I.sum(dim=0)
         ne = cnts > 0
         C[ne] = new_C[ne] / cnts[ne, None]
     return assign
@@ -57,7 +65,8 @@ def batch_unique_safe_align(
     B: int,
     n_rounds: int = 10,
     seed: int = 0,
-) -> torch.Tensor:
+    return_state: bool = False,
+):
     """GPU Block-Coordinate Z_orig Ridge-Intercept alignment with batch-entropy normalization.
 
     Uses contiguous O(N) batch grouping (zero O(B * N) mask scans) and continuous adaptive
@@ -66,7 +75,7 @@ def batch_unique_safe_align(
     device = Z_orig.device
     N, K = Z_orig.shape
     if B <= 1 or N < 2:
-        return Z_orig
+        return (Z_orig, None) if return_state else Z_orig
 
     # Continuous monotone anchor capacity: identical to min(100, N/30) for N <= 40k,
     # scaling smoothly as 0.5*sqrt(N) up to 256 for 1M-10M whole-organism atlases.
@@ -159,4 +168,76 @@ def batch_unique_safe_align(
 
     Z_out = torch.empty_like(Z_orig)
     Z_out[b_ord] = Z_cur
+    if not return_state:
+        return Z_out
+
+    # Export lean final-round ridge operator state for canonical known-batch transform() (0 change to Z_out!)
+    beta_bar_b = (O_bm[:, :, None] * beta_bm).sum(dim=1) / O_bm.sum(dim=1, keepdim=True).clamp(min=1e-6)
+    align_state = {
+        "Y_blk": Y_blk,
+        "beta_bm": beta_bm,
+        "beta_bar_b": beta_bar_b,
+        "div_pen": div_pen,
+        "sigma": float(sigma),
+        "M_al": int(M_al),
+    }
+    return Z_out, align_state
+
+
+def project_align_known_batches(
+    Z_q: torch.Tensor,
+    align_state: dict,
+    known_batch_codes: torch.Tensor,
+) -> torch.Tensor:
+    """Canonical known-batch ridge alignment for transform() queries (exact row-wise independent fixed point).
+
+    For every row assigned to a known reference batch b in [0, B), solves the exact damped fixed point
+    Z_cur = Z_q - R(Z_cur; b) @ beta_bm[b] initialized at Z_q - beta_bar_b[b], converging each row
+    independently via per-row active masking so a 1-cell query matches a multi-thousand-cell query bit-for-bit.
+    """
+    N_q, K = Z_q.shape
+    if N_q == 0 or K == 0 or align_state is None:
+        return Z_q
+    device = Z_q.device
+    Y_blk = align_state["Y_blk"].to(device=device, dtype=torch.float32)
+    beta_bm = align_state["beta_bm"].to(device=device, dtype=torch.float32)
+    beta_bar_b = align_state["beta_bar_b"].to(device=device, dtype=torch.float32)
+    div_pen = align_state["div_pen"].to(device=device, dtype=torch.float32)
+    sigma = float(align_state["sigma"])
+    B = int(beta_bm.shape[0])
+
+    Z_out = Z_q.clone()
+    valid_k = (known_batch_codes >= 0) & (known_batch_codes < B)
+    if not bool(valid_k.any()):
+        return Z_out
+
+    for b_id in torch.unique(known_batch_codes[valid_k]).tolist():
+        b_int = int(b_id)
+        mk = known_batch_codes == b_int
+        Z_raw_sub = Z_q[mk]
+        n_sub = Z_raw_sub.shape[0]
+        dp_b = div_pen[b_int]
+        bb = beta_bm[b_int]
+        Z_cur = Z_raw_sub - beta_bar_b[b_int][None, :]
+        # Per-row active masking guarantees exact row-wise independence (1-cell == N-cell query!)
+        active = torch.ones(n_sub, dtype=torch.bool, device=device)
+        for _ in range(12):
+            act_idx = torch.nonzero(active, as_tuple=False).squeeze(1)
+            if act_idx.numel() == 0:
+                break
+            Z_next_act = torch.empty((act_idx.numel(), K), dtype=torch.float32, device=device)
+            for s0 in range(0, act_idx.numel(), 65536):
+                e0 = min(act_idx.numel(), s0 + 65536)
+                idx_c = act_idx[s0:e0]
+                Zc_d = Z_cur[idx_c].double()
+                Zu = (Zc_d / Zc_d.norm(dim=1, keepdim=True).clamp(min=1e-6)).float()
+                Rq = torch.softmax(-2.0 * (1.0 - (Zu @ Y_blk.T)) / sigma + dp_b[None, :], dim=1)
+                Z_next_act[s0:e0] = Z_raw_sub[idx_c] - (Rq @ bb)
+            Z_prev_act = Z_cur[act_idx]
+            row_rel = (Z_next_act - Z_prev_act).norm(dim=1) / Z_prev_act.norm(dim=1).clamp(min=1e-6)
+            done_m = row_rel < 1e-4
+            Z_cur[act_idx] = torch.where(done_m[:, None], Z_next_act, 0.5 * Z_prev_act + 0.5 * Z_next_act)
+            if bool(done_m.any()):
+                active[act_idx[done_m]] = False
+        Z_out[mk] = Z_cur
     return Z_out

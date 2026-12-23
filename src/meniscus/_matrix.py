@@ -23,16 +23,27 @@ def safe_quantile(x: torch.Tensor, q: float, max_exact: int = 16_000_000) -> flo
 
 
 def safe_multinomial(probs: torch.Tensor, num_samples: int, generator: torch.Generator | None = None) -> torch.Tensor:
-    """Sample categorical indices with replacement safely even when probs.numel() > 2^24."""
+    """Deterministic categorical sampling with replacement (avoids CUDA multinomial & cumsum non-determinism)."""
     n = probs.numel()
-    if n <= 16_000_000:
-        return torch.multinomial(probs, num_samples, replacement=True, generator=generator)
-    p64 = probs.double().clamp(min=0.0)
-    cdf = torch.cumsum(p64, dim=0)
-    tot = cdf[-1].clamp(min=1e-12)
-    cdf = cdf / tot
+    if num_samples < 0:
+        raise ValueError(f"num_samples must be non-negative, got {num_samples}")
+    if num_samples == 0:
+        return torch.empty((0,), dtype=torch.long, device=probs.device)
+    if n == 0:
+        raise ValueError("Cannot sample from an empty probability tensor.")
+    p_raw = probs.detach().to("cpu", dtype=torch.float64).reshape(-1).numpy()
+    if not np.all(np.isfinite(p_raw)) or float(p_raw.min()) < 0.0:
+        raise ValueError("safe_multinomial expects finite non-negative probabilities.")
+    cdf_np = np.cumsum(p_raw, dtype=np.float64)
+    tot = float(cdf_np[-1])
+    if tot <= 1e-12:
+        cdf_np = np.linspace(1.0 / float(n), 1.0, n, dtype=np.float64)
+    else:
+        cdf_np /= tot
+        cdf_np[-1] = 1.0
+    cdf = torch.from_numpy(cdf_np).to(device=probs.device, dtype=torch.float64)
     u = torch.rand((num_samples,), dtype=torch.float64, device=probs.device, generator=generator)
-    return torch.searchsorted(cdf, u).clamp(0, n - 1).long()
+    return torch.searchsorted(cdf, u, right=True).clamp(0, n - 1).long()
 
 
 def build_group_order(group_idx: np.ndarray, n_groups: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:

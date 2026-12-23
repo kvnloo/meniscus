@@ -1,4 +1,4 @@
-"""Public Meniscus v0.8.2 estimator supporting AnnData (in-memory & backed), scipy.sparse, sample_key vs batch_key, and save/load."""
+"""Public Meniscus v0.8.4 estimator supporting AnnData (in-memory & backed), scipy.sparse, sample_key vs batch_key, and save/load."""
 from __future__ import annotations
 
 import datetime
@@ -24,7 +24,7 @@ from ._spectral import (
 )
 from ._ambient import decontaminate_ambient_spike_slab_streamed
 from ._doublet import score_doublets_nb_pu, gpu_batched_knn, build_ivf_index
-from ._alignment import fast_kmeans_anchors, batch_unique_safe_align
+from ._alignment import fast_kmeans_anchors, batch_unique_safe_align, project_align_known_batches
 from ._denoising import denoise_adaptive_manifold_eb, denoise_adaptive_manifold_eb_iter
 
 
@@ -383,6 +383,8 @@ class Meniscus:
         self.device = resolve_device(device)
         self.seed = int(seed)
         self.fitted_ = False
+        self.align_state_ = None
+        self.batch_key_ = None
         self.sample_key_: str | None = None
         self.has_latent_structure_: bool = False
         self.ambient_fraction_: np.ndarray | None = None
@@ -632,6 +634,7 @@ class Meniscus:
                     "M_lin": 1,
                 }
             Z_final_ord = spec_raw["Z"]
+            self.align_state_ = None
         else:
             # 4. Per-capture-channel PU Doublet Detection on frozen asinh-NB-Pearson basis (in-support BLS MPE)
             dbl = score_doublets_nb_pu(mat, phi_s, spec_raw, sample_starts, S, G_act, seed=self.seed)
@@ -666,11 +669,13 @@ class Meniscus:
             spec_raw["cm_w"] = spec_rate["cm_w"]
             spec_raw["w_g"] = spec_rate["w_g"]
             spec_raw["emb_mode"] = spec_rate["emb_mode"]
-            Z_final_ord = (
-                batch_unique_safe_align(spec_raw["Z"], b_idx, singlet_w, B, n_rounds=10, seed=self.seed)
-                if B > 1
-                else spec_raw["Z"]
-            )
+            if B > 1:
+                Z_final_ord, self.align_state_ = batch_unique_safe_align(
+                    spec_raw["Z"], b_idx, singlet_w, B, n_rounds=10, seed=self.seed, return_state=True
+                )
+            else:
+                Z_final_ord = spec_raw["Z"]
+                self.align_state_ = None
         mat.clear_cache()
 
         # Restore original cell order if sample grouping permuted rows
@@ -747,6 +752,7 @@ class Meniscus:
         self.batch_label_map_ = batch_lmap
         self.sample_idx_fit_ = sample_idx_np
         self.sample_label_map_ = sample_lmap
+        self.batch_key_ = batch_key
         self.sample_key_ = sample_key if sample_key is not None else batch_key
         self._ivf_raw_ref_ = None
         self._ivf_z_ref_ = None
@@ -907,6 +913,44 @@ class Meniscus:
             if q_labels is not None and (q_labels.ndim != 1 or q_labels.shape[0] != N_q):
                 raise ValueError(f"Label array must be 1-D of length {N_q}, got shape {q_labels.shape}")
 
+        def _lookup_label(raw_lbl, lmap_d, str_lmap_d):
+            vid = lmap_d.get(raw_lbl)
+            if vid is None:
+                vid = str_lmap_d.get(str(raw_lbl))
+            if vid is None and isinstance(raw_lbl, (float, np.floating)) and float(raw_lbl).is_integer():
+                i_lbl = int(raw_lbl)
+                vid = lmap_d.get(i_lbl)
+                if vid is None:
+                    vid = str_lmap_d.get(str(i_lbl))
+            return vid
+
+        # Resolve & strictly validate batch labels for multi-batch alignment BEFORE K_star == 0 / N_q == 0 returns!
+        b_raw_align = None
+        if not unseen_batch:
+            if batch_idx is not None:
+                b_raw_align = np.asarray(batch_idx)
+                if b_raw_align.ndim != 1 or b_raw_align.shape[0] != N_q:
+                    raise ValueError(f"batch_idx must be 1-D of length {N_q}, got shape {b_raw_align.shape}")
+            elif batch_key is not None and is_ad:
+                if batch_key not in adata_q.obs.columns:
+                    raise KeyError(f"batch_key '{batch_key}' not found in adata.obs")
+                b_raw_align = np.asarray(adata_q.obs[batch_key])
+            elif is_ad and sample_key is None and sample_idx is None:
+                eff_bkey = getattr(self, "batch_key_", None)
+                if eff_bkey is not None and eff_bkey in adata_q.obs.columns:
+                    b_raw_align = np.asarray(adata_q.obs[eff_bkey])
+            elif q_labels is not None and getattr(self, "batch_label_map_", None) == getattr(self, "sample_label_map_", None) and getattr(self, "sample_key_", None) == getattr(self, "batch_key_", None):
+                b_raw_align = q_labels
+
+        if self.K_star_ == 0 or N_q == 0:
+            Z_q_np = np.empty((N_q, self.K_star_), dtype=np.float32)
+            ood_score = np.zeros(N_q, dtype=np.float32)
+            if is_ad and not is_backed:
+                adata_q.obsm["X_meniscus"] = Z_q_np
+                adata_q.obs["meniscus_ood_distance"] = ood_score
+                return adata_q
+            return {"Z": Z_q_np, "ood_distance": ood_score}
+
         lmap = (getattr(self, "batch_label_map_", None) if use_batch_map else getattr(self, "sample_label_map_", None)) or {}
         phi_ref = getattr(self, "phi_b_", None) if use_batch_map else getattr(self, "phi_s_", None)
         phi_q = torch.ones(N_q, dtype=torch.float32, device=device)
@@ -918,9 +962,7 @@ class Meniscus:
                 if raw_lbl is None or (isinstance(raw_lbl, (float, np.floating)) and math.isnan(float(raw_lbl))) or type(raw_lbl).__name__ == "NAType":
                     missing_mask[i_row] = True
                     continue
-                sid = lmap.get(raw_lbl)
-                if sid is None:
-                    sid = str_lmap.get(str(raw_lbl))
+                sid = _lookup_label(raw_lbl, lmap, str_lmap)
                 if sid is not None and 0 <= sid < len(phi_ref):
                     phi_q[i_row] = float(phi_ref[sid])
                 else:
@@ -943,40 +985,66 @@ class Meniscus:
         else:
             phi_q = _estimate_per_cell_phi(mat_q)
 
-        if self.K_star_ == 0:
-            Z_q_np = np.empty((N_q, 0), dtype=np.float32)
-            ood_score = np.zeros(N_q, dtype=np.float32)
-            if is_ad and not is_backed:
-                adata_q.obsm["X_meniscus"] = Z_q_np
-                adata_q.obs["meniscus_ood_distance"] = ood_score
-                return adata_q
-            return {"Z": Z_q_np, "ood_distance": ood_score}
         Z_q, _ = project_anscombe_nb_frozen(mat_q, self.spec_state_, phi_cell=phi_q)
+        align_st = getattr(self, "align_state_", None)
         Z_raw_ref = self.spec_state_.get("Z")
-        if not unseen_batch and len(self.phi_b_) > 1 and Z_raw_ref is not None:
-            if Z_raw_ref.shape[0] > 50_000 and Z_q.shape[0] > 512 and getattr(self, "_ivf_raw_ref_", None) is None:
-                self._ivf_raw_ref_ = build_ivf_index(Z_raw_ref, seed=self.seed)
-            d_q, nbr_raw = gpu_batched_knn(
-                Z_q, Z_raw_ref, k=min(15, Z_raw_ref.shape[0]), ivf_index=getattr(self, "_ivf_raw_ref_", None)
-            )
-            k_eff = d_q.shape[1]
-            sig_col = min(k_eff - 1, k_eff // 2)
-            sig = d_q[:, sig_col : sig_col + 1].clamp(min=1e-4)
-            w_loc = torch.exp(-0.5 * (d_q / sig) ** 2)
-            w_loc = w_loc / w_loc.sum(dim=1, keepdim=True).clamp(min=1e-8)
-            delta_ref = self.Z_ref_ - Z_raw_ref
-            Z_shift = torch.empty_like(Z_q)
-            for s0 in range(0, Z_q.shape[0], 2048):
-                e0 = min(Z_q.shape[0], s0 + 2048)
-                Z_shift[s0:e0] = (w_loc[s0:e0, :, None] * delta_ref[nbr_raw[s0:e0]]).sum(dim=1)
-            Z_q = Z_q + Z_shift
+        if not unseen_batch and len(self.phi_b_) > 1:
+            kb_np = np.full(N_q, -1, dtype=np.int64)
+            if b_raw_align is not None and align_st is not None:
+                blmap = getattr(self, "batch_label_map_", None) or {}
+                str_blmap = {str(k): v for k, v in blmap.items()}
+                for i_row, raw_lbl in enumerate(b_raw_align):
+                    if raw_lbl is None or (isinstance(raw_lbl, (float, np.floating)) and math.isnan(float(raw_lbl))) or type(raw_lbl).__name__ == "NAType":
+                        continue
+                    bid = _lookup_label(raw_lbl, blmap, str_blmap)
+                    if bid is not None and 0 <= bid < len(self.phi_b_):
+                        kb_np[i_row] = int(bid)
+
+            known_m = kb_np >= 0
+            unlbl_m = ~known_m
+            ood_t = torch.empty(N_q, dtype=torch.float32, device=device)
+            if np.any(known_m) and align_st is not None:
+                Z_q = project_align_known_batches(
+                    Z_q, align_st, torch.as_tensor(kb_np, dtype=torch.long, device=device)
+                )
+            if np.any(unlbl_m) and Z_raw_ref is not None:
+                u_idx_t = torch.as_tensor(np.flatnonzero(unlbl_m), dtype=torch.long, device=device)
+                Z_qu = Z_q[u_idx_t]
+                if Z_raw_ref.shape[0] > 50_000 and Z_qu.shape[0] > 512 and getattr(self, "_ivf_raw_ref_", None) is None:
+                    self._ivf_raw_ref_ = build_ivf_index(Z_raw_ref, seed=self.seed)
+                d_qu, nbr_raw = gpu_batched_knn(
+                    Z_qu, Z_raw_ref, k=min(15, Z_raw_ref.shape[0]), ivf_index=getattr(self, "_ivf_raw_ref_", None)
+                )
+                k_eff = d_qu.shape[1]
+                sig_col = min(k_eff - 1, k_eff // 2)
+                sig = d_qu[:, sig_col : sig_col + 1].clamp(min=1e-4)
+                w_loc = torch.exp(-0.5 * (d_qu / sig) ** 2)
+                w_loc = w_loc / w_loc.sum(dim=1, keepdim=True).clamp(min=1e-8)
+                delta_ref = self.Z_ref_ - Z_raw_ref
+                Z_shift = torch.empty_like(Z_qu)
+                for s0 in range(0, Z_qu.shape[0], 2048):
+                    e0 = min(Z_qu.shape[0], s0 + 2048)
+                    Z_shift[s0:e0] = (w_loc[s0:e0, :, None] * delta_ref[nbr_raw[s0:e0]]).sum(dim=1)
+                Z_q[u_idx_t] = Z_qu + Z_shift
+                ood_t[u_idx_t] = d_qu.mean(dim=1)
+            other_m = (~unlbl_m) if Z_raw_ref is not None else np.ones(N_q, dtype=bool)
+            if np.any(other_m):
+                o_idx_t = torch.as_tensor(np.flatnonzero(other_m), dtype=torch.long, device=device)
+                Z_qo = Z_q[o_idx_t]
+                if self.Z_ref_.shape[0] > 50_000 and Z_qo.shape[0] > 512 and getattr(self, "_ivf_z_ref_", None) is None:
+                    self._ivf_z_ref_ = build_ivf_index(self.Z_ref_, seed=self.seed)
+                d_qo, _ = gpu_batched_knn(
+                    Z_qo, self.Z_ref_, k=min(15, self.Z_ref_.shape[0]), ivf_index=getattr(self, "_ivf_z_ref_", None)
+                )
+                ood_t[o_idx_t] = d_qo.mean(dim=1)
+            ood_score = ood_t.detach().cpu().numpy().astype(np.float32)
         else:
             if self.Z_ref_.shape[0] > 50_000 and Z_q.shape[0] > 512 and getattr(self, "_ivf_z_ref_", None) is None:
                 self._ivf_z_ref_ = build_ivf_index(self.Z_ref_, seed=self.seed)
             d_q, _ = gpu_batched_knn(
                 Z_q, self.Z_ref_, k=min(15, self.Z_ref_.shape[0]), ivf_index=getattr(self, "_ivf_z_ref_", None)
             )
-        ood_score = d_q.mean(dim=1).detach().cpu().numpy().astype(np.float32)
+            ood_score = d_q.mean(dim=1).detach().cpu().numpy().astype(np.float32)
         Z_q_np = Z_q.detach().cpu().numpy().astype(np.float32)
 
         if is_ad and not is_backed:
@@ -1270,7 +1338,7 @@ class Meniscus:
             return [[k, int(v), isinstance(k, int)] for k, v in m.items()]
 
         meta = {
-            "version": "0.8.3",
+            "version": "0.8.4",
             "emb_mode": str(self.spec_state_.get("emb_mode", "asinh_pearson")),
             "seed": int(self.seed),
             "n_vars_full": int(self.n_vars_full_),
@@ -1284,6 +1352,7 @@ class Meniscus:
             "n_selected_genes": int(self.spec_state_.get("n_selected_genes", 0)),
             "batch_label_map": _enc_map(self.batch_label_map_),
             "sample_label_map": _enc_map(getattr(self, "sample_label_map_", self.batch_label_map_)),
+            "batch_key": getattr(self, "batch_key_", None),
             "sample_key": getattr(self, "sample_key_", None),
             "has_var_names": self.var_names_ is not None,
             "has_ambient_fraction": getattr(self, "ambient_fraction_", None) is not None,
@@ -1310,6 +1379,13 @@ class Meniscus:
             arrays["var_names"] = np.asarray(self.var_names_, dtype=np.str_)
         if getattr(self, "ambient_fraction_", None) is not None:
             arrays["ambient_fraction"] = np.asarray(self.ambient_fraction_, dtype=np.float32)
+        align_st = getattr(self, "align_state_", None)
+        if align_st is not None:
+            meta["align_sigma"] = float(align_st["sigma"])
+            meta["align_M_al"] = int(align_st["M_al"])
+            arrays["meta_json"] = np.array(json.dumps(meta), dtype=np.str_)
+            for k_al in ("Y_blk", "beta_bm", "beta_bar_b", "div_pen"):
+                arrays[f"align_{k_al}"] = align_st[k_al].detach().cpu().numpy().astype(np.float32)
         for attr_name, key_pfx in (("_ivf_z_ref_", "ivf_z"), ("_ivf_raw_ref_", "ivf_raw")):
             idx_obj = getattr(self, attr_name, None)
             if idx_obj is not None:
@@ -1337,6 +1413,7 @@ class Meniscus:
 
             if "p_glob" not in data:
                 raise ValueError("Incompatible pre-v0.8.0 Meniscus checkpoint (missing p_glob); refit with v0.8.0+.")
+            m.batch_key_ = meta.get("batch_key")
             m.sample_key_ = meta.get("sample_key")
             m.spec_state_ = {
                 "V": torch.as_tensor(data["V"], dtype=torch.float32, device=dev),
@@ -1385,5 +1462,16 @@ class Meniscus:
                         "X_ref_ord": ref_t[ro],
                         "list_starts": np.asarray(data[f"{key_pfx}_list_starts"], dtype=np.int64),
                     })
+            if "align_Y_blk" in data and "align_beta_bm" in data:
+                m.align_state_ = {
+                    "Y_blk": torch.as_tensor(data["align_Y_blk"], dtype=torch.float32, device=dev),
+                    "beta_bm": torch.as_tensor(data["align_beta_bm"], dtype=torch.float32, device=dev),
+                    "beta_bar_b": torch.as_tensor(data["align_beta_bar_b"], dtype=torch.float32, device=dev),
+                    "div_pen": torch.as_tensor(data["align_div_pen"], dtype=torch.float32, device=dev),
+                    "sigma": float(meta.get("align_sigma", 0.1)),
+                    "M_al": int(meta.get("align_M_al", int(data["align_Y_blk"].shape[0]))),
+                }
+            else:
+                m.align_state_ = None
             m.fitted_ = True
             return m

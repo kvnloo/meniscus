@@ -63,7 +63,11 @@ def build_ivf_index(X_ref: torch.Tensor, seed: int = 0) -> dict:
         cnts = cnts[ne]
         n_list_eff = int(cnts.numel())
     centroids = torch.zeros((n_list_eff, K), dtype=torch.float64, device=device)
-    centroids.index_add_(0, assign, X_ref.double())
+    _m_ids = torch.arange(n_list_eff, device=device)
+    for _s0 in range(0, assign.shape[0], 8192):
+        _e0 = min(_s0 + 8192, assign.shape[0])
+        _I = (assign[_s0:_e0, None] == _m_ids[None, :]).double()
+        centroids += _I.T @ X_ref[_s0:_e0].double()
     centroids = (centroids / cnts.double()[:, None].clamp(min=1.0)).float()
     ref_ord = torch.argsort(assign, stable=True)
     list_cnt = cnts.cpu().numpy()

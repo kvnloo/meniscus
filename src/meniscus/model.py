@@ -22,7 +22,7 @@ from ._spectral import (
     project_anscombe_nb_frozen,
     estimate_conditional_eb_dispersion_streamed,
 )
-from ._ambient import decontaminate_ambient_spike_slab_streamed
+from ._ambient import decontaminate_ambient_spike_slab_streamed, empties_from_profile, summarise_empties
 from ._doublet import score_doublets_nb_pu, gpu_batched_knn, build_ivf_index
 from ._alignment import fast_kmeans_anchors, batch_unique_safe_align, project_align_known_batches
 from ._denoising import denoise_adaptive_manifold_eb, denoise_adaptive_manifold_eb_iter
@@ -368,6 +368,61 @@ def _extract_aligned_empty_profile(
     return raw_sum[col_order]
 
 
+
+def _summarise_empty_droplets(adata: Any, empty_adata: Any, cell_totals: np.ndarray, device: torch.device) -> np.ndarray:
+    """[2, 3, genes] summary of the empty droplets (see ``summarise_empties``), genes in the order of ``adata.var_names``.
+
+    Barcodes as deep as the cells (their 5th percentile) are left out: a cell may be in them.
+    """
+    ref_genes = np.asarray(adata.var_names, dtype=str)
+    emp_genes = np.asarray(empty_adata.var_names, dtype=str)
+    if len(np.unique(emp_genes)) != len(emp_genes):
+        raise ValueError("empty_adata.var_names contains duplicate gene names; call var_names_make_unique() first.")
+    emp_index = {g: i for i, g in enumerate(emp_genes)}
+    missing = [g for g in ref_genes if g not in emp_index]
+    if missing:
+        raise ValueError(
+            f"empty_adata is missing {len(missing)} genes present in adata.var_names (e.g. {missing[:5]})."
+        )
+    col_order = np.array([emp_index[g] for g in ref_genes], dtype=np.int64)
+    positive = cell_totals[cell_totals > 0]
+    u_max = float(np.quantile(positive, 0.05)) if positive.size else math.inf
+
+    X_in = empty_adata.X
+    n_all = int(X_in.shape[0])
+    is_bk_em = _is_backed_matrix(X_in)
+    step = 32_768 if is_bk_em else max(n_all, 1)
+    read = lambda a: _to_clean_csr(X_in[a:min(a + step, n_all)] if is_bk_em else X_in)
+    starts = range(0, n_all, max(step, 1))
+    held = read(0) if step >= n_all else None                                 # in memory: cleaned once
+    part = lambda a: held if held is not None else read(a)
+    totals = np.concatenate([np.asarray(part(a).sum(axis=1)).ravel() for a in starts]) if n_all else np.zeros(0)
+    use = (totals > 0) & (totals <= u_max)
+    if not np.any(use):
+        warnings.warn(
+            f"empty_adata has no barcodes with 0 < UMI <= {u_max:.1f}; falling back to all barcodes for ambient profile.",
+            UserWarning,
+            stacklevel=3,
+        )
+        use = totals > 0
+    if not np.any(use):
+        raise ValueError("empty_adata has zero total counts after empty-droplet selection.")
+    position = np.cumsum(use) - 1
+
+    def blocks():
+        for a in starts:
+            sub = part(a)[use[a:a + step]].tocoo()
+            for i in range(0, sub.nnz, 8_000_000):
+                q = slice(i, i + 8_000_000)
+                row = torch.as_tensor(sub.row[q].astype(np.int64), device=device) + int(position[a] + (not use[a]))
+                yield row, torch.as_tensor(sub.col[q].astype(np.int64), device=device), torch.as_tensor(sub.data[q], device=device)
+
+    summary = summarise_empties(blocks, len(emp_genes), int(use.sum()), device)[:, :, col_order]
+    if device.type == "cuda":
+        torch.cuda.empty_cache()
+    return summary
+
+
 class Meniscus:
     """Unified count-physics preprocessing for single-cell RNA-seq with zero tuning knobs.
 
@@ -520,35 +575,34 @@ class Meniscus:
         active_idx = np.flatnonzero(active_genes).astype(np.int64)
         G_act = int(active_idx.size)
 
-        empty_sd_frac: np.ndarray | None = None
         if empty_adata is not None and not is_ad:
             warnings.warn(
                 "empty_adata was provided with non-AnnData input and will be ignored; pass empty_profile= or an AnnData object.",
                 UserWarning,
                 stacklevel=2,
             )
-        if is_ad and empty_profile is None and empty_adata is not None:
-            empty_profile, empty_sd_frac = _extract_aligned_empty_profile(
-                adata, empty_adata, cell_totals=cell_totals, return_sd_frac=True
-            )
-
         B = int(batch_idx_np.max()) + 1
         S = int(sample_idx_np.max()) + 1
-        ep_act = None
+        empties: np.ndarray | None = None
         if empty_profile is not None:
             ep_arr = np.asarray(empty_profile, dtype=np.float64)
             if not np.all(np.isfinite(ep_arr)) or float(ep_arr.min()) < 0.0:
                 raise ValueError("empty_profile must contain finite non-negative values.")
-            if ep_arr.ndim == 1:
-                if ep_arr.shape[0] != G_full:
-                    raise ValueError(f"empty_profile length ({ep_arr.shape[0]}) != n_vars ({G_full})")
-                ep_act = ep_arr[active_genes]
-            elif ep_arr.ndim == 2:
-                if ep_arr.shape != (S, G_full):
-                    raise ValueError(f"2-D empty_profile must have shape ({S}, {G_full}), got {ep_arr.shape}")
-                ep_act = ep_arr[:, active_genes]
-            else:
+            if ep_arr.ndim == 1 and ep_arr.shape[0] != G_full:
+                raise ValueError(f"empty_profile length ({ep_arr.shape[0]}) != n_vars ({G_full})")
+            if ep_arr.ndim == 2 and ep_arr.shape != (S, G_full):
+                raise ValueError(f"2-D empty_profile must have shape ({S}, {G_full}), got {ep_arr.shape}")
+            if ep_arr.ndim not in (1, 2):
                 raise ValueError(f"empty_profile must be 1-D or 2-D, got {ep_arr.ndim}-D")
+            total = ep_arr.sum(axis=-1, keepdims=True)
+            if float(total.min()) <= 0.0:
+                raise ValueError("empty_profile must have a positive total.")
+            empties = empties_from_profile(ep_arr / total, S)[..., active_genes]
+        elif is_ad and empty_adata is not None:
+            summary = _summarise_empty_droplets(adata, empty_adata, cell_totals, self.device)
+            summary_act = summary[:, :, active_genes]
+            if float(summary_act[:, 0].sum()) > 0.0:
+                empties = np.broadcast_to(summary_act[None], (S, *summary_act.shape))
 
         device = self.device
         # Stable permutation grouping cells contiguously by physical sample_idx ONCE -> strictly O(nnz)!
@@ -612,13 +666,12 @@ class Meniscus:
                 "log_bf": torch.zeros(N_full, dtype=torch.float32, device=device),
                 "pi_d_batch": torch.zeros(S, dtype=torch.float32, device=device),
             }
-            if ep_act is not None:
-                # Single homogeneous population with user-supplied empty droplets: run M=1 ambient EM directly.
-                state_amb = torch.zeros(N_full, dtype=torch.long, device=device)
-                singlet_w = torch.ones(N_full, dtype=torch.float32, device=device)
+            if empties is not None:
+                # one homogeneous population: its lower edge alone bounds the soup
                 amb = decontaminate_ambient_spike_slab_streamed(
-                    mat, phi_cell, state_amb, singlet_w, sample_starts, L_eff, theta_g, 1, S, G_act, G_full, active_idx,
-                    empty_profile=ep_act, empty_sd_frac=(empty_sd_frac[active_genes] if empty_sd_frac is not None else None), phi_s=phi_s, n_em=6, materialize_clean=(materialize_clean and not is_backed),
+                    mat, phi_cell, torch.zeros(N_full, dtype=torch.long, device=device), torch.ones(N_full, dtype=torch.float32, device=device),
+                    sample_starts, L_eff, theta_g, 1, S, G_act, G_full, active_idx,
+                    empties=empties, materialize_clean=(materialize_clean and not is_backed),
                 )
             else:
                 if materialize_clean and not is_backed:
@@ -651,7 +704,7 @@ class Meniscus:
             M_amb = int(state_amb.max().item()) + 1
             amb = decontaminate_ambient_spike_slab_streamed(
                 mat, phi_cell, state_amb, singlet_w, sample_starts, L_eff, theta_g, M_amb, S, G_act, G_full, active_idx,
-                empty_profile=ep_act, empty_sd_frac=(empty_sd_frac[active_genes] if empty_sd_frac is not None else None), phi_s=phi_s, n_em=6, materialize_clean=(materialize_clean and not is_backed),
+                empties=empties, materialize_clean=(materialize_clean and not is_backed),
             )
             del Z_for_amb
 

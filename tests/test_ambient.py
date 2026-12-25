@@ -14,7 +14,8 @@ def test_ambient_empty_and_denovo_cleanup_and_sparsity():
     p[0, :200] = 1.0 / 200.0
     p[1, 200:] = 1.0 / 200.0
     p_amb = 0.5 * p[0] + 0.5 * p[1]
-    rates = 1000.0 * p[types] + 60.0 * p_amb[None, :]
+    L = 1000.0 * rng.lognormal(0.0, 0.35, size=N)
+    rates = L[:, None] * p[types] + 60.0 * p_amb[None, :]
     X = sp.csr_matrix(rng.poisson(rates).astype(np.float32))
 
     off_raw = float(X[:400, 200:].sum() + X[400:, :200].sum())

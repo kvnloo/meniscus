@@ -12,24 +12,41 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python-version: "3.12"
+            torch-spec: "torch>=2.1"
+            suite: "full"
+          - python-version: "3.12"
+            torch-spec: "torch==2.8.0"
+            suite: "ambient"
     env:
-      OMP_NUM_THREADS: '4'
-      OPENBLAS_NUM_THREADS: '4'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
       - name: Build distribution and check metadata
+        if: matrix.suite == 'full'
         run: |
           python -m pip install --upgrade pip build twine
-          python -m build --sdist
+          python -W error -m build
           twine check --strict dist/*
       - name: Install package and test dependencies
         run: |
-          python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu "torch>=2.1"
+          python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu "${{ matrix.torch-spec }}"
           python -m pip install ".[dev]"
-      - name: Run pytest
+      - name: Run full pytest suite
+        if: matrix.suite == 'full'
         run: |
-          pytest -v
+          pytest -n auto -v
+      - name: Run older-PyTorch ambient compatibility suite
+        if: matrix.suite == 'ambient'
+        run: |
+          pytest -n auto -v tests/test_v090_physics.py tests/test_ambient.py

@@ -232,40 +232,60 @@ def _build_synthetic_doublet_coo_from_sample(
                     torch.empty(0, dtype=torch.float32, device=device),
                 )
             p_starts = starts[parents]
-            syn_id = torch.repeat_interleave(torch.arange(n_syn, dtype=torch.int32, device=device), c_p)
+            syn_id = torch.repeat_interleave(torch.arange(parents.numel(), dtype=torch.int32, device=device), c_p)
             cum_c = torch.cumsum(c_p, dim=0)
             group_offsets = torch.repeat_interleave(cum_c - c_p, c_p)
             within = torch.arange(tot, dtype=torch.long, device=device) - group_offsets
             src_pos = torch.repeat_interleave(p_starts, c_p) + within
             return syn_id, col_s[src_pos], val_s[src_pos]
 
-        r1, c1, v1 = gather_p(p1_loc)
-        r2, c2, v2 = gather_p(p2_loc)
+        def fetch_chunk(s0: int, s1: int):
+            r1, c1, v1 = gather_p(p1_loc[s0:s1])
+            r2, c2, v2 = gather_p(p2_loc[s0:s1])
+            return r1, c1, v1, r2, c2, v2
     else:
-        p1_glob = p1_loc.detach().cpu().numpy().astype(np.int64) + sample_start
-        p2_glob = p2_loc.detach().cpu().numpy().astype(np.int64) + sample_start
-        r1, c1, v1 = mat.fetch_rows_device_coo(p1_glob)
-        r2, c2, v2 = mat.fetch_rows_device_coo(p2_glob)
-        v1 = v1 / phi_val
-        v2 = v2 / phi_val
+        p1_all_np = p1_loc.detach().cpu().numpy().astype(np.int64) + sample_start
+        p2_all_np = p2_loc.detach().cpu().numpy().astype(np.int64) + sample_start
 
-    r_all = torch.cat([r1, r2])
-    c_all = torch.cat([c1, c2])
-    v_all = torch.cat([v1, v2])
-    if r_all.numel() == 0:
-        return r_all, c_all, v_all
+        def fetch_chunk(s0: int, s1: int):
+            r1, c1, v1 = mat.fetch_rows_device_coo(p1_all_np[s0:s1])
+            r2, c2, v2 = mat.fetch_rows_device_coo(p2_all_np[s0:s1])
+            return r1, c1, v1 / phi_val, r2, c2, v2 / phi_val
 
-    keys = r_all.long() * int(G) + c_all.long()
-    ord_k = torch.argsort(keys, stable=True)
-    keys_s = keys[ord_k]
-    v_ord = v_all[ord_k]
-    uniq_keys, inv = torch.unique_consecutive(keys_s, return_inverse=True)
-    v_sum = torch.zeros(uniq_keys.numel(), dtype=torch.float64, device=device)
-    v_sum.scatter_add_(0, inv, v_ord.double())
-    v_sum = v_sum.float()
-    r_out = (uniq_keys // int(G)).to(torch.int32)
-    c_out = (uniq_keys % int(G)).to(torch.int32)
-    return r_out, c_out, v_sum
+    r_parts, c_parts, v_parts = [], [], []
+    step_s = 4096
+    for s0 in range(0, int(n_syn), step_s):
+        s1 = min(int(n_syn), s0 + step_s)
+        r1, c1, v1, r2, c2, v2 = fetch_chunk(s0, s1)
+        rc = torch.cat([r1, r2])
+        if rc.numel() == 0:
+            del r1, c1, v1, r2, c2, v2, rc
+            continue
+        cc = torch.cat([c1, c2])
+        vc = torch.cat([v1, v2])
+        del r1, c1, v1, r2, c2, v2
+        keys = rc.long() * int(G) + cc.long()
+        del rc, cc
+        ord_k = torch.argsort(keys, stable=True)
+        keys_s = keys[ord_k]
+        v_ord = vc[ord_k]
+        del keys, ord_k, vc
+        uniq_keys, inv = torch.unique_consecutive(keys_s, return_inverse=True)
+        del keys_s
+        v_sum = torch.zeros(uniq_keys.numel(), dtype=torch.float64, device=device)
+        v_sum.scatter_add_(0, inv, v_ord.double())
+        del inv, v_ord
+        r_parts.append((uniq_keys // int(G)).to(torch.int32) + s0)
+        c_parts.append((uniq_keys % int(G)).to(torch.int32))
+        v_parts.append(v_sum.float())
+        del uniq_keys, v_sum
+    if not r_parts:
+        return (
+            torch.empty(0, dtype=torch.int32, device=device),
+            torch.empty(0, dtype=torch.int32, device=device),
+            torch.empty(0, dtype=torch.float32, device=device),
+        )
+    return torch.cat(r_parts), torch.cat(c_parts), torch.cat(v_parts)
 
 
 def _binomial_thin_to_targets(

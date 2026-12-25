@@ -2,6 +2,24 @@
 
 All notable changes to Meniscus (`meniscus-sc`).
 
+## v0.9.0 (2026-12-24)
+
+### Added & Changed
+- **Unified count-physics ambient decontamination (`_ambient.py`, `model.py`):** Rebuilds ambient RNA removal around a streamed `RowBlockMatrix` count-physics model separating constant-in-depth soup, swapped molecules, per-droplet second lineages (doublets and transitional paths), and endogenous expression (`0.02` exponent resolution, Student-t hierarchical depth-exponent model).
+- **Exact GPU sums & older-PyTorch compatibility:** Uses fixed-point integer GPU sums (`_added`; 0.00 pp spread across 5 L4 runs on UNTH heart 1% dn), guards zero-row FFTs for `torch>=2.1` (129/129 tests passing on PyTorch 2.16.0 and 2.8.0), unifies empty summaries to `(S, 2, 3, G)` via `empties_from_profile`, warns when no lineage has >= 20 cells, and fixes backed `_CSRDataset` slicing.
+- **Safe sorted & single-population lanes:** Deletes the circular bulk empty reading (`_ambient.py`), yielding 0/12 >2x soup removal and max 1.67% own loss on 98.5%–99.5% sorted PBMC lanes (0/12 >1% loss at 0% soup vs 3/12 in v0.8.4), cleaning 71/72 single-population lanes, and restoring stray `clean_pbmc +0/+1` to 0.875/0.809.
+- **Zero false removal on raw & empty-droplet nulls (commit `b236f36e`):** Removes 0.0000% across all 26 Class 1 nulls (without empties on `log1p` & `binary 0/1`, and all raw 5/8-type equal-depth nulls), all 10 Class 5 nulls, all 15 raw empty-droplet nulls, and `Laplace 0.15` uneven-depth nulls.
+  Row/col shuffle diff 0.0029%/0.0015%; 5-seed std 0.0044% with 0.0000 flips > 0.02; 0.01 pp skew step.
+- **Real-tissue de novo parity & barnyards:** Matches empties without empty droplets on PBMC and heart (`pbmc_5p` 20.6%, `pbmc_10k` 37.1%, `20k_pbmc` 34.8%, `heart_10k` 24.5%, `brain` 19.7% dn / 2.7% em).
+  Lifts `sc3` dn to 95.34% (+8.66 pp), reaches 79.0%/80.2% on `hgmm_1k_v3`, and clears 77.4%–82.3% on zero-donor `sc3_dom`.
+- **Doublets, paths, AUROC & incumbent sweep:** Keeps 100.0% of 0%-soup 70:30 doublets (97.0%/87.5% nat at 5%) and 100.0% of 5%–40% paths; lifts doublet AUROC to 0.9786/0.9764 and 0.4466 on `sc3`.
+  Beats v0.8.4 on 47/48 STD & UNTH planted 1%–20% pbL1 errors (all 12/12 0%-soup = 0.00%) and wins 9/9 empty-guided tests vs SoupX 1.6.2 & DecontX 1.26.0.
+- **Chunked doublet builder (`_doublet.py`) & parallel CI:** Chunks synthetic doublet parent gathering and deduplication into 4,096-row bit-exact blocks (20k PBMC VRAM 16.88 to 9.31 GB; fits `sc3` on 22 GB L4 with `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`). Adds `pytest-xdist` (`pytest -n auto`) and a `torch==2.8.0` compatibility job to `.github/workflows/ci.yml`.
+- **Honest measured trades & test updates:** Equal-depth abstention applies to both modes (legacy constant-depth test fixtures updated to `lognormal(0, 0.35)`; 5x-skew threshold 55%, v0.9.0 removes 60.6%).
+  Real `brain` with empties removes 2.7% (19.7% dn); non-raw `0/1` or `log1p` redraws with real empties can remove 5%–16% (with warning); subsampled tissues, sublinear native genes (`0–0.5` dn), transformed 12-type nulls (0.05%–0.08%), and 60-cell clusters are documented in `README.md`.
+- **Resource & constant audit:** Native retention rises to 99.5%–99.9% while un-filtered real-tissue removal drops vs v0.8.4 (`sc3_dom` +300/+1,000: 47.6%–58.5%). Across 96 mito settings, v0.9.0 loses >50% in 28/96 runs vs 32/96 in v0.8.4 (1% nat / 10% soup: 3.90%/3.07%).
+  L4 runtime is 1.8x–3.0x v0.8.4; host RSS rises ~850 MB from cuFFT load (tied 9.5 GB on `sc3`). Open tracked C3 constants: 21 (1 `_spectral.py` + 20 `_ambient.py` incl. `0.025` merge floor; `empty_sd_frac` removed).
+
 ## v0.8.4 (2026-12-22)
 
 ### Added & Changed

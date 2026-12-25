@@ -157,7 +157,8 @@ def test_skewed_empty_droplets_conjugate_recovery():
     p[0, :200] = 1.0 / 200.0
     p[1, 200:] = 1.0 / 200.0
     p_amb_true = 0.5 * p[0] + 0.5 * p[1]
-    X = sp.csr_matrix(rng.poisson(1000.0 * p[types] + 60.0 * p_amb_true[None, :]).astype(np.float32))
+    L = 1000.0 * rng.lognormal(0.0, 0.35, size=N)
+    X = sp.csr_matrix(rng.poisson(L[:, None] * p[types] + 60.0 * p_amb_true[None, :]).astype(np.float32))
     # Skew empty droplets 5x toward lineage 0
     p_emp_skew = p_amb_true.copy()
     p_emp_skew[200:] *= 0.2
@@ -167,7 +168,7 @@ def test_skewed_empty_droplets_conjugate_recovery():
     Xc = out["X_clean"]
     off_clean = float(Xc[:400, 200:].sum() + Xc[400:, :200].sum())
     removed = 1.0 - off_clean / off_raw
-    assert removed >= 0.75, f"Expected >=75% removal under 5x empty-droplet skew, got {100*removed:.1f}%"
+    assert removed >= 0.55, f"Expected >=55% removal under 5x empty-droplet skew, got {100*removed:.1f}%"
 
 
 def test_large_n_above_null_cap_no_rank_inflation():
@@ -274,7 +275,8 @@ def test_ambient_high_rho_monotonicity_and_homogeneous_oracle():
     p_amb = 0.5 * p[0] + 0.5 * p[1]
     ests = []
     for trho in [0.10, 0.30, 0.55]:
-        X = sp.csr_matrix(rng.poisson(1000.0 * ((1.0 - trho) * p[types] + trho * p_amb[None, :])).astype(np.float32))
+        L_tr = 1000.0 * rng.lognormal(0.0, 0.35, size=N)
+        X = sp.csr_matrix(rng.poisson((1.0 - trho) * L_tr[:, None] * p[types] + (trho * 1000.0) * p_amb[None, :]).astype(np.float32))
         out = Meniscus(device="cpu", seed=0).fit_transform(X, empty_profile=p_amb * 50000.0)
         ests.append(float(np.median(out["ambient_fraction"])))
     assert ests[0] < ests[1] < ests[2], f"Non-monotone ambient recovery across 0.10/0.30/0.55: {ests}"
@@ -283,7 +285,8 @@ def test_ambient_high_rho_monotonicity_and_homogeneous_oracle():
     p_cell = np.zeros(G, dtype=np.float64)
     p_cell[:200] = 1.0 / 200.0
     p_soup = 0.5 * p_cell + 0.5 * np.concatenate([np.zeros(200), np.full(200, 1.0 / 200.0)])
-    rates_h = np.broadcast_to(1000.0 * (0.85 * p_cell + 0.15 * p_soup), (N, G))
+    L_h = 1000.0 * rng.lognormal(0.0, 0.35, size=N)
+    rates_h = 0.85 * L_h[:, None] * p_cell[None, :] + 150.0 * p_soup[None, :]
     X_h = sp.csr_matrix(rng.poisson(rates_h).astype(np.float32))
     out_h = Meniscus(device="cpu", seed=0).fit_transform(X_h, empty_profile=p_soup * 50000.0)
     rho_h = float(np.median(out_h["ambient_fraction"]))

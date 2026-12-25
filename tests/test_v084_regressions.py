@@ -14,7 +14,7 @@ from meniscus._matrix import safe_multinomial
 
 
 def test_version_v084():
-    assert meniscus.__version__ == "0.8.4"
+    assert tuple(int(x) for x in meniscus.__version__.split(".")) >= (0, 8, 4)
 
 
 @pytest.mark.parametrize("device", ["cpu"] + (["cuda"] if torch.cuda.is_available() else []))

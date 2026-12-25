@@ -149,48 +149,28 @@ def test_c2_denoiser_smooth_in_phi_and_degenerate_genes():
     assert int(((Y1 > 0) != (Y2 > 0)).sum()) == 0
 
 
-def test_empty_profile_sd_frac_reaches_ambient_decontamination():
-    """Verify empirical empty-droplet sd_frac is 0 for homogeneous empties, >0 for bursty empties, and reaches _ambient."""
+def test_summarise_empties_detects_bursty_empty_droplets():
+    """Verify summarise_empties separates burst-lysate droplets from homogeneous empties."""
+    from meniscus.model import _summarise_empty_droplets
+
     G = 60
     var_names = [f"G{i}" for i in range(G)]
     X_cell = sp.csr_matrix(np.full((40, G), 20.0, dtype=np.float32))
     ad_cell = ad.AnnData(X=X_cell); ad_cell.var_names = var_names
+    cell_totals = np.asarray(X_cell.sum(axis=1)).ravel()
 
-    X_hom = sp.csr_matrix(np.tile(np.arange(1, G + 1, dtype=np.float32) % 3, (100, 1)))
+    X_hom = sp.csr_matrix(np.tile((np.arange(1, G + 1, dtype=np.float32) % 3) + 1.0, (100, 1)))
     ad_hom = ad.AnnData(X=X_hom); ad_hom.var_names = var_names
-    prof_h, sd_h = _extract_aligned_empty_profile(ad_cell, ad_hom, return_sd_frac=True)
-    assert prof_h.shape == (G,) and np.all(sd_h == 0.0)
+    s_hom = _summarise_empty_droplets(ad_cell, ad_hom, cell_totals, torch.device("cpu"))
+    assert s_hom.shape == (2, 3, G)
+    # Homogeneous empties: Reading 1 (true empties) and Reading 2 (everything) agree closely
+    np.testing.assert_allclose(s_hom[0, 0], s_hom[1, 0], rtol=0.05, atol=1.0)
 
-    X_burst = X_hom.tolil(); X_burst[:10, 0] = 40.0
+    X_burst = X_hom.tolil(); X_burst[:2, 0] = 150.0
     ad_burst = ad.AnnData(X=X_burst.tocsr()); ad_burst.var_names = var_names
-    prof_b, sd_b = _extract_aligned_empty_profile(ad_cell, ad_burst, return_sd_frac=True)
-    assert np.all(sd_b >= 0.0) and float(sd_b[0]) > 0.05
-
-    # End-to-end check inside decontaminate_ambient_spike_slab: bursty sd_frac lifts ceiling on burst-lysate droplets!
-    rng = np.random.default_rng(77)
-    N = 200
-    X_amb = rng.poisson(2.0, size=(N, G)).astype(np.float32)
-    X_amb[:100, 1:15] += rng.poisson(20.0, size=(100, 14)).astype(np.float32)
-    X_amb[100:, 15:30] += rng.poisson(20.0, size=(100, 15)).astype(np.float32)
-    # Plant 12 burst-lysate droplets in cluster 0 carrying 8x bulk soup of gene 0
-    X_amb[:12, 0] = 35.0
-    X_amb[12:, 0] = rng.poisson(1.0, size=N - 12).astype(np.float32)
-    X_s = sp.csr_matrix(X_amb)
-    dev = torch.device("cpu")
-    st = torch.as_tensor(np.array([0] * 100 + [1] * 100), dtype=torch.long, device=dev)
-    sw = torch.ones(N, dtype=torch.float32, device=dev)
-    L = torch.as_tensor(np.asarray(X_s.sum(axis=1)).ravel(), dtype=torch.float32, device=dev)
-    th = torch.full((G,), 10.0, dtype=torch.float32, device=dev)
-    ep = np.full(G, 1.0, dtype=np.float64); ep[0] = 5.0
-    sd0 = np.zeros(G, dtype=np.float64)
-    sd1 = np.zeros(G, dtype=np.float64); sd1[0] = 0.20
-    mat_s = RowBlockMatrix(X_s, device=dev)
-    phi_1 = torch.ones(N, dtype=torch.float32, device=dev)
-    a_idx = np.arange(G, dtype=np.int32)
-    a0 = decontaminate_ambient_spike_slab_streamed(mat_s, phi_1, st, sw, np.array([0, N], dtype=np.int64), L, th, 2, 1, G, G, a_idx, empty_profile=ep, empty_sd_frac=sd0, materialize_clean=True)
-    a1 = decontaminate_ambient_spike_slab_streamed(mat_s, phi_1, st, sw, np.array([0, N], dtype=np.int64), L, th, 2, 1, G, G, a_idx, empty_profile=ep, empty_sd_frac=sd1, materialize_clean=True)
-    assert float(a1["X_clean"][:12, 0].sum()) < float(a0["X_clean"][:12, 0].sum())
-
+    s_burst = _summarise_empty_droplets(ad_cell, ad_burst, cell_totals, torch.device("cpu"))
+    # Bursty gene 0 is strongly down-weighted in Reading 1 (true empties) vs Reading 2 (everything)
+    assert float(s_burst[0, 0, 0]) < 0.7 * float(s_burst[1, 0, 0]) and float(s_burst[1, 1, 0] / s_burst[1, 0, 0]) > 20.0
 
 @pytest.mark.parametrize("emb_mode", ["asinh_pearson", "rate_log1p"])
 def test_unsorted_coo_projection_exact_parity(emb_mode):
@@ -391,7 +371,7 @@ def test_fit_transform_wires_empty_sd_frac_and_keeps_z_snr_for_doublets(monkeypa
         return orig_dbl(*args, **kwargs)
     orig_amb = mmod.decontaminate_ambient_spike_slab_streamed
     def spy_amb(*args, **kwargs):
-        seen["empty_sd_frac"] = kwargs.get("empty_sd_frac")
+        seen["empties"] = kwargs.get("empties")
         return orig_amb(*args, **kwargs)
     monkeypatch.setattr(mmod, "score_doublets_nb_pu", spy_dbl)
     monkeypatch.setattr(mmod, "decontaminate_ambient_spike_slab_streamed", spy_amb)
@@ -400,4 +380,4 @@ def test_fit_transform_wires_empty_sd_frac_and_keeps_z_snr_for_doublets(monkeypa
     m.fit_transform(ad_c, empty_adata=ad_e, copy=True)
     assert seen.get("dbl_emb_mode") == "asinh_pearson"
     assert m.spec_state_.get("emb_mode") == "rate_log1p"
-    assert seen.get("empty_sd_frac") is not None and float(seen["empty_sd_frac"][0]) > 0.05
+    assert seen.get("empties") is not None and seen["empties"].shape[-3:-1] == (2, 3)
